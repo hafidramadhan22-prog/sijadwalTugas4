@@ -1,0 +1,11 @@
+node_modules/
+dist/
+__pycache__/
+*.pyc
+.venv/
+.env
+*.local
+.n8n/
+postgres-data/
+ollama-data/
+.DS_Store

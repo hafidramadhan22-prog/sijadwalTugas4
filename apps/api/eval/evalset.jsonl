@@ -1,0 +1,61 @@
+{"input":"saya bisa Senin jam 10","expected":{"intent":"INFO_KETERSEDIAAN","slots":[{"hari":"Senin","mulai":"10:00","selesai":null}]}}
+{"input":"Senin 10 sampai 12 kosong","expected":{"intent":"INFO_KETERSEDIAAN","slots":[{"hari":"Senin","mulai":"10:00","selesai":"12:00"}]}}
+{"input":"besok pagi ada rapat prodi","expected":{"intent":"MEET_SPESIFIK","slots":[{"hari":"besok","mulai":"pagi","selesai":null}]}}
+{"input":"Selasa saya free jam 13.00-15.00","expected":{"intent":"INFO_KETERSEDIAAN","slots":[{"hari":"Selasa","mulai":"13:00","selesai":"15:00"}]}}
+{"input":"Rabu saya tidak bisa jam 9 sampai 11","expected":{"intent":"INFO_KETERSEDIAAN","slots":[{"hari":"Rabu","mulai":"09:00","selesai":"11:00","status":"tidak_bisa"}]}}
+{"input":"Available on Thursday after 2 pm","expected":{"intent":"INFO_KETERSEDIAAN","slots":[{"hari":"Thursday","mulai":"14:00","selesai":null}]}}
+{"input":"Senin 08.00-10.00 dan Rabu 13.00-15.00 saya kosong","expected":{"intent":"INFO_KETERSEDIAAN","slots":[{"hari":"Senin","mulai":"08:00","selesai":"10:00"},{"hari":"Rabu","mulai":"13:00","selesai":"15:00"}]}}
+{"input":"Lusa siang saya menguji sidang","expected":{"intent":"MEET_SPESIFIK","slots":[{"hari":"lusa","mulai":"siang","selesai":null}]}}
+{"input":"makasih ya pak","expected":{"intent":"AMBIGU","slots":[]}}
+{"input":"Tolong kirimkan revisi proposal terbaru","expected":{"intent":"NON_JADWAL","slots":[]}}
+{"input":"Jumat jam 08.00 saya bisa","expected":{"intent":"INFO_KETERSEDIAAN","slots":[{"hari":"Jumat","mulai":"08:00","selesai":null}]}}
+{"input":"Hari ini setelah makan siang saya kosong","expected":{"intent":"INFO_KETERSEDIAAN","slots":[{"hari":"hari ini","mulai":"13:00","selesai":null}]}}
+{"input":"Saya ada seminar besok jam 10","expected":{"intent":"MEET_SPESIFIK","slots":[{"hari":"besok","mulai":"10:00","selesai":null}]}}
+{"input":"Kamis pukul 09.00-11.30 available","expected":{"intent":"INFO_KETERSEDIAAN","slots":[{"hari":"Kamis","mulai":"09:00","selesai":"11:30"}]}}
+{"input":"Tidak bisa Jumat sore","expected":{"intent":"INFO_KETERSEDIAAN","slots":[{"hari":"Jumat","mulai":"sore","selesai":null,"status":"tidak_bisa"}]}}
+{"input":"Monday morning works for me","expected":{"intent":"INFO_KETERSEDIAAN","slots":[{"hari":"Monday","mulai":"pagi","selesai":null}]}}
+{"input":"Saya ada bimbingan Senin jam 14","expected":{"intent":"MEET_SPESIFIK","slots":[{"hari":"Senin","mulai":"14:00","selesai":null}]}}
+{"input":"Selasa 08-10 dan Kamis 15-16 saya available","expected":{"intent":"INFO_KETERSEDIAAN","slots":[{"hari":"Selasa","mulai":"08:00","selesai":"10:00"},{"hari":"Kamis","mulai":"15:00","selesai":"16:00"}]}}
+{"input":"ok","expected":{"intent":"AMBIGU","slots":[]}}
+{"input":"Silakan lanjutkan","expected":{"intent":"NON_JADWAL","slots":[]}}
+{"input":"Saya bisa kapan saja hari Rabu","expected":{"intent":"INFO_KETERSEDIAAN","slots":[{"hari":"Rabu","mulai":null,"selesai":null}]}}
+{"input":"Rabu penuh sampai sore","expected":{"intent":"INFO_KETERSEDIAAN","slots":[{"hari":"Rabu","mulai":null,"selesai":"sore","status":"tidak_bisa"}]}}
+{"input":"Besok jam 9 ada rapat fakultas","expected":{"intent":"MEET_SPESIFIK","slots":[{"hari":"besok","mulai":"09:00","selesai":null}]}}
+{"input":"Available tomorrow 10-12","expected":{"intent":"INFO_KETERSEDIAAN","slots":[{"hari":"tomorrow","mulai":"10:00","selesai":"12:00"}]}}
+{"input":"Selasa sebelum jam 11 saya kosong","expected":{"intent":"INFO_KETERSEDIAAN","slots":[{"hari":"Selasa","mulai":null,"selesai":"11:00"}]}}
+{"input":"Kamis setelah jam 3 bisa","expected":{"intent":"INFO_KETERSEDIAAN","slots":[{"hari":"Kamis","mulai":"15:00","selesai":null}]}}
+{"input":"Jangan jadwalkan saya hari Senin","expected":{"intent":"INFO_KETERSEDIAAN","slots":[{"hari":"Senin","mulai":null,"selesai":null,"status":"tidak_bisa"}]}}
+{"input":"Saya mengajar Jumat pagi","expected":{"intent":"MEET_SPESIFIK","slots":[{"hari":"Jumat","mulai":"pagi","selesai":null}]}}
+{"input":"Senin 09-10, Selasa 13-15, Jumat 08-09 kosong","expected":{"intent":"INFO_KETERSEDIAAN","slots":[{"hari":"Senin","mulai":"09:00","selesai":"10:00"},{"hari":"Selasa","mulai":"13:00","selesai":"15:00"},{"hari":"Jumat","mulai":"08:00","selesai":"09:00"}]}}
+{"input":"sip terima kasih","expected":{"intent":"AMBIGU","slots":[]}}
+{"input":"File sudah saya unggah","expected":{"intent":"NON_JADWAL","slots":[]}}
+{"input":"Saya bisa minggu depan hari Senin jam 8","expected":{"intent":"INFO_KETERSEDIAAN","slots":[{"hari":"Senin minggu depan","mulai":"08:00","selesai":null}]}}
+{"input":"Next Tuesday I'm free at 1 pm","expected":{"intent":"INFO_KETERSEDIAAN","slots":[{"hari":"Next Tuesday","mulai":"13:00","selesai":null}]}}
+{"input":"Ada sidang Kamis jam 10","expected":{"intent":"MEET_SPESIFIK","slots":[{"hari":"Kamis","mulai":"10:00","selesai":null}]}}
+{"input":"Rabu 10.00-12.00 tidak available","expected":{"intent":"INFO_KETERSEDIAAN","slots":[{"hari":"Rabu","mulai":"10:00","selesai":"12:00","status":"tidak_bisa"}]}}
+{"input":"Besok siang saya free","expected":{"intent":"INFO_KETERSEDIAAN","slots":[{"hari":"besok","mulai":"siang","selesai":null}]}}
+{"input":"Hari ini ada rapat jam 15","expected":{"intent":"MEET_SPESIFIK","slots":[{"hari":"hari ini","mulai":"15:00","selesai":null}]}}
+{"input":"Selasa pagi dan Kamis pagi bisa","expected":{"intent":"INFO_KETERSEDIAAN","slots":[{"hari":"Selasa","mulai":"pagi","selesai":null},{"hari":"Kamis","mulai":"pagi","selesai":null}]}}
+{"input":"Nanti saya kabari","expected":{"intent":"AMBIGU","slots":[]}}
+{"input":"Mohon dicek kembali dokumennya","expected":{"intent":"NON_JADWAL","slots":[]}}
+{"input":"Saya tidak ada kelas Senin sore","expected":{"intent":"INFO_KETERSEDIAAN","slots":[{"hari":"Senin","mulai":"sore","selesai":null}]}}
+{"input":"Kamis 08.30-09.30 saya ada ujian","expected":{"intent":"MEET_SPESIFIK","slots":[{"hari":"Kamis","mulai":"08:30","selesai":"09:30"}]}}
+{"input":"Friday after 4 pm works","expected":{"intent":"INFO_KETERSEDIAAN","slots":[{"hari":"Friday","mulai":"16:00","selesai":null}]}}
+{"input":"Saya tidak free hari ini","expected":{"intent":"INFO_KETERSEDIAAN","slots":[{"hari":"hari ini","mulai":null,"selesai":null,"status":"tidak_bisa"}]}}
+{"input":"Sabtu jam 9 sampai 11 bisa","expected":{"intent":"INFO_KETERSEDIAAN","slots":[{"hari":"Sabtu","mulai":"09:00","selesai":"11:00"}]}}
+{"input":"Minggu saya ada webinar","expected":{"intent":"MEET_SPESIFIK","slots":[{"hari":"Minggu","mulai":null,"selesai":null}]}}
+{"input":"Selasa available setelah makan siang","expected":{"intent":"INFO_KETERSEDIAAN","slots":[{"hari":"Selasa","mulai":"13:00","selesai":null}]}}
+{"input":"Senin pagi tidak bisa, sore bisa","expected":{"intent":"INFO_KETERSEDIAAN","slots":[{"hari":"Senin","mulai":"pagi","selesai":null,"status":"tidak_bisa"},{"hari":"Senin","mulai":"sore","selesai":null}]}}
+{"input":"Baik pak","expected":{"intent":"AMBIGU","slots":[]}}
+{"input":"Terlampir revisi bab 3","expected":{"intent":"NON_JADWAL","slots":[]}}
+{"input":"Saya bisa tanggal 15 jam 10","expected":{"intent":"INFO_KETERSEDIAAN","slots":[{"hari":"tanggal 15","mulai":"10:00","selesai":null}]}}
+{"input":"Tanggal 20 ada rapat senat","expected":{"intent":"MEET_SPESIFIK","slots":[{"hari":"tanggal 20","mulai":null,"selesai":null}]}}
+{"input":"Rabu dan Kamis full","expected":{"intent":"INFO_KETERSEDIAAN","slots":[{"hari":"Rabu","mulai":null,"selesai":null,"status":"tidak_bisa"},{"hari":"Kamis","mulai":null,"selesai":null,"status":"tidak_bisa"}]}}
+{"input":"Saya available 08.00-09.00 lalu 14.00-16.00 hari Jumat","expected":{"intent":"INFO_KETERSEDIAAN","slots":[{"hari":"Jumat","mulai":"08:00","selesai":"09:00"},{"hari":"Jumat","mulai":"14:00","selesai":"16:00"}]}}
+{"input":"Tomorrow I have a department meeting at 9","expected":{"intent":"MEET_SPESIFIK","slots":[{"hari":"tomorrow","mulai":"09:00","selesai":null}]}}
+{"input":"Saya kosong setelah rapat selesai","expected":{"intent":"AMBIGU","slots":[]}}
+{"input":"Silakan atur sesuai jadwal","expected":{"intent":"AMBIGU","slots":[]}}
+{"input":"Email sudah saya balas","expected":{"intent":"NON_JADWAL","slots":[]}}
+{"input":"Dokumen proposal sudah lengkap","expected":{"intent":"NON_JADWAL","slots":[]}}
+{"input":"Selasa jam 10 sampai 11 dan Jumat jam 13 bisa","expected":{"intent":"INFO_KETERSEDIAAN","slots":[{"hari":"Selasa","mulai":"10:00","selesai":"11:00"},{"hari":"Jumat","mulai":"13:00","selesai":null}]}}
+{"input":"Besok tidak bisa karena ada akreditasi","expected":{"intent":"MEET_SPESIFIK","slots":[{"hari":"besok","mulai":null,"selesai":null}]}}

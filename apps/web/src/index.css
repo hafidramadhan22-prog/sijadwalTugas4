@@ -1,0 +1,356 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  /* Palet provisional; bukan klaim warna resmi Telkom University. */
+  --color-primary: #d71920;
+  --color-primary-hover: #b5121b;
+  --color-primary-soft: #fdebec;
+  --color-navy: #09152f;
+  --color-navy-deep: #050d20;
+  --color-surface: #ffffff;
+  --color-background: #f2f5fa;
+  --color-text-primary: #111827;
+  --color-text-secondary: #64748b;
+  --color-border: #e2e8f0;
+  --color-success: #15803d;
+  --color-warning: #b45309;
+  --color-error: #b91c1c;
+  --color-info: #1d4ed8;
+  color: var(--color-text-primary);
+  background: var(--color-background);
+  font-family:
+    Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI",
+    sans-serif;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  min-width: 320px;
+  scroll-behavior: smooth;
+}
+
+body {
+  margin: 0;
+  min-width: 320px;
+  min-height: 100vh;
+  background: var(--color-background);
+}
+
+#root {
+  min-height: 100vh;
+}
+
+::selection {
+  color: #ffffff;
+  background: rgba(215, 25, 32, 0.86);
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+}
+
+button,
+a {
+  -webkit-tap-highlight-color: transparent;
+}
+
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+[tabindex]:focus-visible {
+  outline: 3px solid rgba(215, 25, 32, 0.28);
+  outline-offset: 3px;
+}
+
+@layer components {
+  .app-canvas {
+    background-color: var(--color-background);
+    background-image:
+      radial-gradient(circle at 8% 4%, rgba(215, 25, 32, 0.055), transparent 22rem),
+      radial-gradient(circle at 94% 12%, rgba(29, 78, 216, 0.045), transparent 26rem);
+  }
+
+  .card {
+    @apply rounded-[1.35rem] border border-slate-200/90 bg-white p-5 transition duration-300 sm:p-6;
+    box-shadow: 0 12px 38px rgba(15, 23, 42, 0.055);
+  }
+
+  .card:hover {
+    border-color: rgba(203, 213, 225, 0.95);
+    box-shadow: 0 18px 48px rgba(15, 23, 42, 0.085);
+  }
+
+  .button-base {
+    @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-extrabold transition duration-200 disabled:cursor-not-allowed disabled:opacity-50;
+    transform: translateZ(0);
+  }
+
+  .button-base:not(:disabled):active {
+    transform: translateY(1px) scale(0.985);
+  }
+
+  .button-primary {
+    @apply button-base bg-primary text-white hover:bg-primary-hover;
+    box-shadow: 0 10px 25px rgba(215, 25, 32, 0.22);
+  }
+
+  .button-primary:not(:disabled):hover {
+    box-shadow: 0 14px 30px rgba(215, 25, 32, 0.31);
+    transform: translateY(-1px);
+  }
+
+  .button-secondary {
+    @apply button-base border border-slate-300 bg-white text-slate-800 hover:border-slate-400 hover:bg-slate-50;
+  }
+
+  .button-danger {
+    @apply button-base bg-red-700 text-white hover:bg-red-800;
+  }
+
+  .button-ghost {
+    @apply button-base text-slate-700 hover:bg-slate-100;
+  }
+
+  .icon-button {
+    @apply inline-grid h-10 w-10 shrink-0 place-items-center rounded-xl text-slate-600 transition duration-200 hover:bg-slate-100 hover:text-slate-950;
+  }
+
+  .input {
+    @apply block min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-950 shadow-sm transition duration-200 placeholder:text-slate-400 hover:border-slate-400 focus:border-primary focus:outline-none focus:ring-4 focus:ring-red-100 disabled:cursor-not-allowed disabled:bg-slate-100;
+  }
+
+  .select {
+    @apply input appearance-none bg-[linear-gradient(45deg,transparent_50%,#64748b_50%),linear-gradient(135deg,#64748b_50%,transparent_50%)] bg-[position:calc(100%-16px)_50%,calc(100%-11px)_50%] bg-[size:5px_5px,5px_5px] bg-no-repeat pr-9;
+  }
+
+  .app-hero {
+    @apply relative isolate overflow-hidden rounded-[1.65rem] px-5 py-7 text-white sm:px-8 sm:py-9 lg:px-10 lg:py-10;
+    background-color: var(--color-navy);
+    background-image:
+      radial-gradient(circle at 96% 8%, rgba(215, 25, 32, 0.1), transparent 24%),
+      linear-gradient(118deg, #153568 0%, #0c2148 44%, #08142f 100%);
+    box-shadow: 0 24px 60px rgba(9, 21, 47, 0.18);
+  }
+
+  .app-hero::before,
+  .login-stage::before {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    content: "";
+    opacity: 0.19;
+    background-image:
+      linear-gradient(rgba(255, 255, 255, 0.18) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(255, 255, 255, 0.18) 1px, transparent 1px);
+    background-size: 72px 72px;
+    mask-image: linear-gradient(to bottom, black, transparent 92%);
+  }
+
+  .app-hero::after {
+    position: absolute;
+    right: -6rem;
+    bottom: -9rem;
+    z-index: -1;
+    width: 24rem;
+    height: 24rem;
+    content: "";
+    border-radius: 9999px;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    box-shadow:
+      0 0 0 60px rgba(255, 255, 255, 0.018),
+      0 0 0 120px rgba(255, 255, 255, 0.012);
+  }
+
+  .hero-status-panel {
+    @apply min-w-0 rounded-2xl border border-white/15 bg-[#142643]/95 p-4 sm:min-w-64 sm:p-5;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  }
+
+  .security-card {
+    @apply rounded-2xl border border-white/10 bg-[#162846] p-4;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.035);
+  }
+
+  .security-icon {
+    @apply grid h-9 w-9 place-items-center rounded-xl bg-red-400/10 text-red-300 ring-1 ring-inset ring-red-300/10;
+  }
+
+  .hero-actions .button-secondary,
+  .hero-actions .button-ghost {
+    border-color: rgba(255, 255, 255, 0.2);
+    color: #ffffff;
+    background: rgba(255, 255, 255, 0.08);
+  }
+
+  .hero-actions .button-secondary:hover,
+  .hero-actions .button-ghost:hover {
+    border-color: rgba(255, 255, 255, 0.35);
+    background: rgba(255, 255, 255, 0.14);
+  }
+
+  .login-stage {
+    @apply relative isolate overflow-hidden;
+    background-color: var(--color-navy);
+    background-image:
+      radial-gradient(circle at 12% 18%, rgba(52, 99, 210, 0.5), transparent 33%),
+      radial-gradient(circle at 88% 26%, rgba(215, 25, 32, 0.22), transparent 25%),
+      linear-gradient(120deg, #0d2558 0%, #091632 55%, #050c1d 100%);
+  }
+
+  .login-hero {
+    @apply relative isolate overflow-hidden;
+    background-color: #f4f6f9;
+    background-image:
+      radial-gradient(circle at 8% 12%, rgba(215, 25, 32, 0.09), transparent 24rem),
+      radial-gradient(circle at 72% 18%, rgba(37, 99, 235, 0.08), transparent 28rem),
+      linear-gradient(125deg, #ffffff 0%, #f5f7fa 58%, #e9eef5 100%);
+  }
+
+  .login-hero::before {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    content: "";
+    opacity: 0.32;
+    background-image:
+      linear-gradient(rgba(15, 23, 42, 0.08) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(15, 23, 42, 0.08) 1px, transparent 1px);
+    background-size: 76px 76px;
+    mask-image: linear-gradient(90deg, black, transparent 78%);
+  }
+
+  .login-hero::after {
+    position: absolute;
+    right: -8%;
+    bottom: -20%;
+    z-index: -1;
+    width: 62%;
+    height: 68%;
+    content: "";
+    opacity: 0.17;
+    background:
+      linear-gradient(90deg, transparent 0 4%, #64748b 4% 12%, transparent 12% 16%, #334155 16% 30%, transparent 30% 34%, #64748b 34% 46%, transparent 46% 51%, #1e293b 51% 68%, transparent 68% 72%, #64748b 72% 84%, transparent 84% 88%, #334155 88% 100%);
+    clip-path: polygon(0 34%, 12% 34%, 12% 16%, 30% 16%, 30% 42%, 47% 42%, 47% 4%, 69% 4%, 69% 28%, 84% 28%, 84% 12%, 100% 12%, 100% 100%, 0 100%);
+  }
+
+  .login-panel {
+    @apply relative overflow-hidden rounded-[1.65rem] border border-slate-200 bg-white p-5 text-slate-950 sm:p-7;
+    box-shadow:
+      0 30px 80px rgba(15, 23, 42, 0.16),
+      inset 0 1px 0 rgba(255, 255, 255, 0.95);
+  }
+
+  .login-panel::before {
+    position: absolute;
+    inset: 0 0 auto;
+    height: 5px;
+    content: "";
+    background: var(--color-primary);
+  }
+
+  .login-panel .button-secondary {
+    border-color: #cbd5e1;
+    color: #1e293b;
+    background: #ffffff;
+  }
+
+  .login-panel .button-secondary:hover {
+    border-color: #94a3b8;
+    background: #f8fafc;
+  }
+
+  .login-panel .input {
+    border-color: #cbd5e1;
+    color: #0f172a;
+    background: #ffffff;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+  }
+
+  .login-panel .input::placeholder {
+    color: #94a3b8;
+  }
+
+  .login-panel .input:focus {
+    border-color: var(--color-primary);
+    box-shadow: 0 0 0 4px rgba(215, 25, 32, 0.1);
+  }
+
+  .hero-word-accent {
+    color: var(--color-primary);
+  }
+
+  .interactive-lift {
+    transition:
+      transform 220ms ease,
+      border-color 220ms ease,
+      box-shadow 220ms ease,
+      background-color 220ms ease;
+  }
+
+  .interactive-lift:hover {
+    transform: translateY(-3px);
+  }
+
+  .nav-scrollbar {
+    scrollbar-width: none;
+  }
+
+  .nav-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+
+  .skip-link {
+    @apply fixed left-4 top-3 z-[100] -translate-y-20 rounded-lg bg-slate-950 px-4 py-2 text-sm font-bold text-white transition focus:translate-y-0;
+  }
+}
+
+@keyframes fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.page-enter {
+  animation: fade-up 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@media (max-width: 640px) {
+  .app-hero::before,
+  .login-stage::before,
+  .login-hero::before {
+    background-size: 48px 48px;
+  }
+
+  .login-hero::after {
+    width: 100%;
+    opacity: 0.1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

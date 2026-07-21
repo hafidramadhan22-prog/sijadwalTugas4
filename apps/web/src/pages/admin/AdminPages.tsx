@@ -22,7 +22,7 @@ import { AuditTimeline, StatCard } from "../../components/scheduling";
 import { Badge, Button, Card, ConfirmDialog, FormField, PageHeader, TextInput } from "../../components/ui";
 import { rolePermissions } from "../../config/access";
 import {
-  PROVISIONAL_NEGOTIATION_ROUND_LIMIT,
+  NEGOTIATION_ROUND_LIMIT,
   roleLabels,
 } from "../../config/product";
 import { mockRequests } from "../../mocks/fixtures";
@@ -75,7 +75,7 @@ export function AdminDashboardPage() {
         <Card>
           <h2 className="text-lg font-extrabold text-slate-950">Aktivitas administrasi</h2>
           <div className="mt-5 space-y-4">{[
-            [UserCog, "Role pengguna ditinjau", "15 Jul · Rizal Maulana"],
+            [UserCog, "Role pengguna ditinjau", "15 Jul · Administrator Demo"],
             [Settings, "Konfigurasi timezone dibuka", "15 Jul · Admin"],
             [Link2, "Status integrasi diperiksa", "14 Jul · Sistem mock"],
           ].map(([Icon, title, detail]) => { const Visual = Icon as typeof UserCog; return <div key={String(title)} className="flex gap-3"><span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-slate-100 text-slate-700"><Visual size={17} /></span><div><p className="text-sm font-bold text-slate-900">{String(title)}</p><p className="text-xs text-slate-500">{String(detail)}</p></div></div>; })}</div>
@@ -155,7 +155,7 @@ export function SettingsPage() {
       {saved && <Toast>Perubahan hanya disimpan sebagai simulasi UI; endpoint settings backend belum tersedia.</Toast>}
       <Card><div className="grid gap-6 sm:grid-cols-2"><FormField label="Nama institusi"><TextInput defaultValue="Telkom University" /></FormField><FormField label="Fakultas"><TextInput defaultValue="Fakultas Informatika" /></FormField><FormField label="Program studi"><TextInput defaultValue="S1 Informatika" /></FormField><FormField label="Timezone default"><TextInput defaultValue="Asia/Jakarta" /></FormField><FormField label="Jam kerja default"><TextInput defaultValue="07:00–18:00" /></FormField><FormField label="Durasi slot availability"><TextInput type="number" defaultValue={30} /></FormField></div><Button className="mt-7" onClick={() => setSaved(true)}>Simpan konfigurasi demo</Button></Card>
       <Card className="border-amber-300"><div className="flex items-center gap-3"><AlertTriangle className="text-amber-700" /><div><h2 className="font-extrabold text-slate-950">Konfigurasi menunggu ratifikasi</h2><p className="text-sm text-slate-600">Ditampilkan sebagai provisional, bukan keputusan final.</p></div></div><div className="mt-5 grid gap-4 sm:grid-cols-2">{[
-        ["Ronde negosiasi", `Default ${PROVISIONAL_NEGOTIATION_ROUND_LIMIT} (proposal)`],
+        ["Ronde negosiasi", `Maksimal ${NEGOTIATION_ROUND_LIMIT} (locked)`],
         ["Urutan relaxation ladder", "R1–R5 (proposal tim)"],
         ["Scope ruangan sidang", "Optional / menunggu keputusan"],
         ["Ownership lintas kelompok", "Availability tetap FR-J8-10"],
@@ -177,7 +177,7 @@ export function AcademicPeriodsPage() {
 export function IntegrationsPage() {
   const [health, setHealth] = useState<HealthStatus[]>([]);
   useEffect(() => { void adminService.health().then(setHealth); }, []);
-  const icons = { API: Server, Solver: Wrench, PostgreSQL: Database, n8n: Activity, "Email / ICS": MailPlus };
+  const icons = { API: Server, Solver: Wrench, PostgreSQL: Database, "Hermes Agent": Activity, "Email / ICS": MailPlus };
   return (
     <div className="space-y-7"><PageHeader eyebrow="Integration registry" title="Integrasi" description="Status mock untuk API, solver, database, orkestrasi, dan notifikasi. Secret tidak disimpan di frontend." actions={<Badge tone="warning">Data demo</Badge>} /><div className="grid gap-5 md:grid-cols-2">{health.map((service) => { const Icon = icons[service.name as keyof typeof icons] ?? Link2; return <Card key={service.name}><div className="flex items-start justify-between gap-4"><span className="grid h-11 w-11 place-items-center rounded-xl bg-slate-100 text-slate-700"><Icon size={19} /></span><HealthBadge status={service.status} /></div><h2 className="mt-4 font-extrabold text-slate-950">{service.name}</h2><p className="mt-2 text-sm leading-6 text-slate-600">{service.detail}</p></Card>; })}</div></div>
   );

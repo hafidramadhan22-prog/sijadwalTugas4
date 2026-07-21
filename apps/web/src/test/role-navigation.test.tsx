@@ -12,11 +12,11 @@ interface NavigationCase {
 }
 
 const navigationCases: NavigationCase[] = [
-  { role: "lecturer", home: "/lecturer/dashboard", link: "Beranda", heading: /Selamat datang, Dosen/i },
+  { role: "lecturer", home: "/lecturer/dashboard", link: "Beranda", heading: /Dosen Demo/i },
   { role: "lecturer", home: "/lecturer/dashboard", link: "Ketersediaan", heading: /Kalender ketersediaan/i },
   { role: "lecturer", home: "/lecturer/dashboard", link: "Undangan", heading: /^Undangan$/i },
   { role: "lecturer", home: "/lecturer/dashboard", link: "Jadwal Saya", heading: /Jadwal saya/i },
-  { role: "lecturer", home: "/lecturer/dashboard", link: "Profil", heading: /^Profil$/i },
+  { role: "lecturer", home: "/lecturer/dashboard", link: "Profil", heading: /Profil & tautan/i },
   { role: "coordinator", home: "/coordinator/dashboard", link: "Dashboard", heading: /Selamat datang, Koordinator/i },
   { role: "coordinator", home: "/coordinator/dashboard", link: "Permintaan Jadwal", heading: /^Permintaan jadwal$/i },
   { role: "coordinator", home: "/coordinator/dashboard", link: "Buat Jadwal", heading: /Buat jadwal baru/i },

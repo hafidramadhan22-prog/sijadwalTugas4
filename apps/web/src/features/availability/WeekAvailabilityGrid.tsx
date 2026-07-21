@@ -2,11 +2,10 @@ import { CalendarX2, LockKeyhole } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import type { AvailabilityInterval, AvailabilityKind } from "../../types/domain";
 import {
-  addDays,
+  addDaysToDateOnly,
   addMinutesToTime,
   formatShortDate,
   isHalfOpenOverlap,
-  isoDateOnly,
   toJakartaIso,
 } from "../../utils/date";
 
@@ -27,7 +26,7 @@ export interface AvailabilityCell {
 }
 
 interface WeekAvailabilityGridProps {
-  weekStart: Date;
+  weekStart: string;
   intervals: AvailabilityInterval[];
   selected: ReadonlySet<string>;
   overrides: ReadonlySet<string>;
@@ -35,7 +34,10 @@ interface WeekAvailabilityGridProps {
   onDragCell: (cell: AvailabilityCell, mode: "select" | "remove") => void;
 }
 
-const dayFormatter = new Intl.DateTimeFormat("id-ID", { weekday: "short" });
+const dayFormatter = new Intl.DateTimeFormat("id-ID", {
+  timeZone: "Asia/Jakarta",
+  weekday: "short",
+});
 
 function timeSlots(): string[] {
   const slots: string[] = [];
@@ -73,7 +75,7 @@ export function WeekAvailabilityGrid({
 }: WeekAvailabilityGridProps) {
   const [dragMode, setDragMode] = useState<"select" | "remove" | null>(null);
   const days = useMemo(
-    () => Array.from({ length: 5 }, (_, index) => addDays(weekStart, index)),
+    () => Array.from({ length: 5 }, (_, index) => addDaysToDateOnly(weekStart, index)),
     [weekStart],
   );
   const slots = useMemo(timeSlots, []);
@@ -84,8 +86,7 @@ export function WeekAvailabilityGrid({
     return () => window.removeEventListener("pointerup", stopDragging);
   }, []);
 
-  const getCell = (day: Date, time: string): AvailabilityCell => {
-    const date = isoDateOnly(day);
+  const getCell = (date: string, time: string): AvailabilityCell => {
     const endTime = addMinutesToTime(time, 30);
     const key = `${date}|${time}`;
     const confirmed = intervalForCell(
@@ -141,9 +142,9 @@ export function WeekAvailabilityGrid({
           <tr>
             <th scope="col" className="w-20 border-b border-r border-white/10 px-3 py-4 text-left text-[11px] font-extrabold uppercase tracking-[0.12em] text-red-300">WIB</th>
             {days.map((day) => (
-              <th key={day.toISOString()} scope="col" className="border-b border-r border-white/10 px-3 py-4 text-center last:border-r-0">
-                <span className="block text-[11px] font-extrabold uppercase tracking-[0.1em] text-slate-400">{dayFormatter.format(day)}</span>
-                <span className="mt-1 block text-sm font-black text-white">{formatShortDate(day.toISOString())}</span>
+              <th key={day} scope="col" className="border-b border-r border-white/10 px-3 py-4 text-center last:border-r-0">
+                <span className="block text-[11px] font-extrabold uppercase tracking-[0.1em] text-slate-400">{dayFormatter.format(new Date(`${day}T00:00:00+07:00`))}</span>
+                <span className="mt-1 block text-sm font-black text-white">{formatShortDate(day)}</span>
               </th>
             ))}
           </tr>
@@ -155,21 +156,24 @@ export function WeekAvailabilityGrid({
               {days.map((day) => {
                 const cell = getCell(day, time);
                 const canDrag = cell.state === "empty" || cell.state === "selected";
-                const title = `${dayFormatter.format(day)}, ${formatShortDate(day.toISOString())}, ${time}–${cell.endTime} WIB: ${stateLabels[cell.state]}`;
+                const title = `${dayFormatter.format(new Date(`${day}T00:00:00+07:00`))}, ${formatShortDate(day)}, ${time}–${cell.endTime} WIB: ${stateLabels[cell.state]}`;
                 return (
                   <td key={cell.key} className="h-10 border-b border-r border-slate-200 p-0 last:border-r-0">
                     <button
                       type="button"
-                      className={`flex h-10 w-full items-center justify-center text-[10px] font-extrabold transition duration-150 ${cellClasses[cell.state]}`}
+                      className={`flex h-10 w-full touch-none items-center justify-center text-[10px] font-extrabold transition duration-150 ${cellClasses[cell.state]}`}
                       aria-label={title}
                       aria-pressed={cell.state === "selected" || cell.state === "override_available"}
-                      title={cell.label ?? title}
-                      onClick={() => onCellAction(cell)}
+                      title={title}
+                      onClick={(event) => {
+                        if (!canDrag || event.detail === 0) onCellAction(cell);
+                      }}
                       onPointerDown={(event) => {
                         if (!canDrag) return;
                         event.preventDefault();
                         const mode = cell.state === "selected" ? "remove" : "select";
                         setDragMode(mode);
+                        onDragCell(cell, mode);
                       }}
                       onPointerEnter={() => {
                         if (dragMode && canDrag) onDragCell(cell, dragMode);

@@ -64,13 +64,29 @@ export type AvailabilitySource =
 
 export interface AvailabilityInterval {
   id: string;
-  userId: string;
+  userId?: string;
   start: string;
   end: string;
   kind: AvailabilityKind;
   source: AvailabilitySource;
   label?: string;
   updatedAt?: string;
+}
+
+export interface AvailabilityWriteInterval {
+  start: string;
+  end: string;
+  kind: "available" | "override_available";
+  source: "form";
+}
+
+export type TimeOfDayPreference = "pagi" | "siang" | "sore";
+
+export interface AvailabilitySaveInput {
+  weekStart: string;
+  intervals: AvailabilityWriteInterval[];
+  confirmed: true;
+  preference?: TimeOfDayPreference;
 }
 
 export type SchedulingRequestStatus =
@@ -86,9 +102,9 @@ export type SchedulingRequestStatus =
   | "error";
 
 export type SchedulingRequestType =
-  | "structural_meeting"
-  | "specific_meeting"
-  | "defense_window";
+  | "rapat_struktural"
+  | "meet_spesifik"
+  | "sidang_window";
 
 export interface RecurrenceRule {
   frequency: "none" | "weekly";
@@ -200,11 +216,28 @@ export interface SolveInfeasibleResponse {
   source: "mock-solver" | "solver-api";
 }
 
-export interface ApiError {
+export interface ApiErrorInfo {
   code: string;
   message: string;
-  status: number;
-  requestId?: string;
+  detail: Record<string, unknown>;
+}
+
+export interface ApiErrorEnvelope {
+  error: ApiErrorInfo;
+}
+
+export interface TelegramLinkPreview {
+  tokenStatus: "valid" | "invalid" | "expired" | "used" | "conflict";
+  telegramUsername?: string;
+  linkedLecturerName?: string;
+  linkedLecturerCode?: string;
+  message?: string;
+}
+
+export interface TelegramAccountStatus {
+  status: "not_linked" | "linked" | "revoked" | "error";
+  telegramUsername?: string;
+  linkedAt?: string;
 }
 
 export interface Invitation {

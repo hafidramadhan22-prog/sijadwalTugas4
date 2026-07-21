@@ -178,9 +178,9 @@ export function SlotProposalCard({
       </div>
       <div className="grid gap-6 p-5 lg:grid-cols-[0.9fr_1.1fr]">
         <div>
-          <div className="flex items-start gap-3 rounded-xl bg-emerald-50 p-3 text-sm text-emerald-900">
+          <div className="flex items-start gap-3 rounded-xl bg-blue-50 p-3 text-sm text-blue-900">
             <ShieldCheck className="mt-0.5 shrink-0" size={18} aria-hidden="true" />
-            <span><strong>Uji bebas bentrok lulus.</strong> Seluruh peserta wajib tersedia.</span>
+            <span><strong>Validasi solver diperlukan.</strong> Badge bebas bentrok production hanya boleh tampil dari bukti/status backend.</span>
           </div>
           <p className="mt-4 text-sm leading-6 text-slate-600">{proposal.explanation}</p>
           <div className="mt-4 flex items-center gap-2 text-sm text-slate-600"><Users size={17} aria-hidden="true" /><strong>{proposal.availableParticipants.length}</strong> peserta tersedia</div>

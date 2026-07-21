@@ -8,7 +8,7 @@ describe("interaksi workspace admin", () => {
     const user = userEvent.setup();
     renderApp("/admin/users", "admin");
 
-    expect(await screen.findByText("Dr. Ani Widya")).toBeInTheDocument();
+    expect(await screen.findByText("Dosen 01")).toBeInTheDocument();
     await user.type(screen.getByLabelText("Cari pengguna"), "pengguna yang tidak ada");
     expect(await screen.findByRole("heading", { name: "Pengguna tidak ditemukan" })).toBeInTheDocument();
   });
@@ -17,7 +17,7 @@ describe("interaksi workspace admin", () => {
     const user = userEvent.setup();
     renderApp("/admin/users/user-l1", "admin");
 
-    expect(await screen.findByRole("heading", { name: "Dr. Ani Widya", level: 1 })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Dosen 01", level: 1 })).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: /Koordinator.*permission UI/i }));
     expect(screen.getByRole("dialog")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Ubah role" }));

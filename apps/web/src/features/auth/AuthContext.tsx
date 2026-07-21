@@ -1,5 +1,6 @@
 import {
   createContext,
+  useCallback,
   useContext,
   useEffect,
   useMemo,
@@ -12,8 +13,10 @@ import type { User, UserRole } from "../../types/domain";
 interface AuthContextValue {
   user: User | null;
   loading: boolean;
+  loadError: string | null;
   signInAs: (role: UserRole) => Promise<User>;
   signOut: () => Promise<void>;
+  refreshSession: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -21,15 +24,47 @@ const AuthContext = createContext<AuthContextValue | null>(null);
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+
+  const refreshSession = useCallback(async () => {
+    setLoading(true);
+    setLoadError(null);
+    try {
+      setUser(await authService.getCurrentUser());
+    } catch (caught) {
+      setUser(null);
+      setLoadError(
+        caught instanceof Error
+          ? caught.message
+          : "Sesi belum dapat diperiksa. Periksa koneksi lalu coba lagi.",
+      );
+    } finally {
+      setLoading(false);
+    }
+  }, []);
 
   useEffect(() => {
     let mounted = true;
-    void authService.getCurrentUser().then((currentUser) => {
-      if (mounted) {
-        setUser(currentUser);
-        setLoading(false);
-      }
-    });
+    void authService
+      .getCurrentUser()
+      .then((currentUser) => {
+        if (mounted) setUser(currentUser);
+      })
+      .catch((caught: unknown) => {
+        if (mounted) {
+          setUser(null);
+          setLoadError(
+            caught instanceof Error
+              ? caught.message
+              : "Sesi belum dapat diperiksa. Periksa koneksi lalu coba lagi.",
+          );
+        }
+      })
+      .finally(() => {
+        if (mounted) {
+          setLoading(false);
+        }
+      });
     return () => {
       mounted = false;
     };
@@ -39,6 +74,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     () => ({
       user,
       loading,
+      loadError,
       signInAs: async (role) => {
         const signedIn = await authService.signInAs(role);
         setUser(signedIn);
@@ -48,8 +84,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         await authService.signOut();
         setUser(null);
       },
+      refreshSession,
     }),
-    [user, loading],
+    [user, loading, loadError, refreshSession],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

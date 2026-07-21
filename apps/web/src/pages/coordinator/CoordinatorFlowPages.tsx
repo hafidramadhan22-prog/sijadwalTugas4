@@ -19,7 +19,7 @@ import {
   StatusBadge,
 } from "../../components/scheduling";
 import { Badge, Button, Card, ConfirmDialog, PageHeader } from "../../components/ui";
-import { RELAXATION_ORDER_IS_PROVISIONAL } from "../../config/product";
+import { RELAXATION_ORDER_IS_LOCKED } from "../../config/product";
 import { mockSlotProposals } from "../../mocks/fixtures";
 import { schedulingService } from "../../services/scheduling";
 import type {
@@ -84,7 +84,7 @@ export function ResultsPage() {
       </div>
       <div className="flex flex-wrap gap-3">
         <Button variant="secondary" onClick={() => setNotice("Command re-solve disiapkan untuk endpoint backend; tidak dijalankan oleh frontend mock.")}><RefreshCw size={16} /> Re-solve</Button>
-        <Button variant="secondary" onClick={() => setNotice("Permintaan preferensi akan direlay melalui API/n8n ketika backend tersedia.")}><MessageSquarePlus size={16} /> Minta preferensi tambahan</Button>
+        <Button variant="secondary" onClick={() => setNotice("Permintaan preferensi akan diteruskan melalui API ketika kontrak backend tersedia.")}><MessageSquarePlus size={16} /> Minta preferensi tambahan</Button>
         <Link to="/coordinator/calendar"><Button variant="secondary"><CalendarDays size={16} /> Lihat kalender</Button></Link>
       </div>
       {notice && <Toast tone="info">{notice}</Toast>}
@@ -112,6 +112,7 @@ export function RelaxationPage() {
   const [error, setError] = useState<string | null>(null);
   const [reason, setReason] = useState("");
   const [pendingRung, setPendingRung] = useState<RelaxationRung | null>(null);
+  const [rungIndex, setRungIndex] = useState(0);
   const [submitting, setSubmitting] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
 
@@ -149,6 +150,7 @@ export function RelaxationPage() {
 
   if (loading) return <LoadingSkeleton rows={6} />;
   if (error || !result) return <ErrorState message={error ?? "Laporan relaksasi belum tersedia."} />;
+  const currentRung = result.relaxations[rungIndex] ?? result.relaxations[result.relaxations.length - 1];
 
   return (
     <div className="space-y-7">
@@ -156,7 +158,7 @@ export function RelaxationPage() {
         eyebrow="Respons INFEASIBLE"
         title="Tinjau opsi relaksasi"
         description="Belum ditemukan slot yang memenuhi seluruh constraint. Tinjau opsi relaksasi tanpa menghapus aturan bebas bentrok."
-        actions={RELAXATION_ORDER_IS_PROVISIONAL ? <Badge tone="warning">Urutan relaksasi masih menunggu ratifikasi</Badge> : undefined}
+        actions={RELAXATION_ORDER_IS_LOCKED ? <Badge tone="success">Urutan R1–R5 locked</Badge> : undefined}
       />
       <div className="rounded-2xl border border-red-200 bg-red-50 p-5 text-red-950" role="alert">
         <div className="flex gap-3"><ShieldAlert className="mt-0.5 shrink-0 text-red-700" aria-hidden="true" /><div><h2 className="font-extrabold">Zero double booking selalu aktif</h2><p className="mt-1 text-sm leading-6 text-red-900">Tidak ada rung—termasuk R5—yang boleh menghapus hard constraint ini. Confirmed booking tidak dapat dipilih untuk override.</p></div></div>
@@ -164,19 +166,24 @@ export function RelaxationPage() {
       <Card>
         <p className="text-xs font-bold uppercase tracking-[0.1em] text-slate-500">Alasan dari solver</p>
         <p className="mt-2 text-sm leading-6 text-slate-700">{result.reason}</p>
-        <div className="mt-4 flex flex-wrap gap-2"><Badge tone="error">INFEASIBLE</Badge><Badge tone="success">Zero overlap preserved</Badge><Badge tone="warning">Sumber mock</Badge></div>
+        <div className="mt-4 flex flex-wrap gap-2"><Badge tone="error">INFEASIBLE</Badge><Badge tone="warning">Sumber mock</Badge></div>
       </Card>
       <div className="space-y-4">
-        {result.relaxations.map((rung) => (
+        {currentRung && (
           <RelaxationStep
-            key={rung.id}
-            rung={rung}
-            reason={rung.id === "R5" ? reason : undefined}
-            onReasonChange={rung.id === "R5" ? setReason : undefined}
-            onApply={() => setPendingRung(rung)}
+            key={currentRung.id}
+            rung={currentRung}
+            reason={currentRung.id === "R5" ? reason : undefined}
+            onReasonChange={currentRung.id === "R5" ? setReason : undefined}
+            onApply={() => setPendingRung(currentRung)}
             submitting={submitting}
           />
-        ))}
+        )}
+        {currentRung && currentRung.id !== "R5" && (
+          <Button variant="secondary" onClick={() => setRungIndex((current) => Math.min(current + 1, result.relaxations.length - 1))}>
+            Tolak — lihat saran berikutnya
+          </Button>
+        )}
       </div>
       {message && <Toast tone="info">{message}</Toast>}
       <ConfirmDialog

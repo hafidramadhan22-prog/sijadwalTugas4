@@ -23,11 +23,11 @@ describe("mock authentication dan RBAC", () => {
     expect(screen.getByRole("heading", { name: "Ruang Kerja Dosen" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Ruang Kerja Koordinator" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Ruang Kerja Admin" })).toBeInTheDocument();
-    expect(screen.queryByText("Dr. Ani Widya")).not.toBeInTheDocument();
+    expect(screen.queryByText("Dosen 01")).not.toBeInTheDocument();
   });
 
   it.each([
-    ["Dosen", /Selamat datang, Dosen/i, "/lecturer/dashboard"],
+    ["Dosen", /Dosen Demo/i, "/lecturer/dashboard"],
     ["Koordinator", /Selamat datang, Koordinator/i, "/coordinator/dashboard"],
     ["Admin", /Selamat datang, Admin/i, "/admin/dashboard"],
   ])("mengarahkan akun %s ke dashboard role", async (roleLabel, heading) => {

@@ -10,12 +10,12 @@ interface RouteCase {
 }
 
 const routeCases: RouteCase[] = [
-  { role: "lecturer", path: "/lecturer/dashboard", marker: /Selamat datang, Dosen/i },
+  { role: "lecturer", path: "/lecturer/dashboard", marker: /Dosen Demo/i },
   { role: "lecturer", path: "/lecturer/availability", marker: /Kalender ketersediaan/i },
   { role: "lecturer", path: "/lecturer/invitations", marker: /^Undangan$/i },
-  { role: "lecturer", path: "/lecturer/invitations/inv-001", marker: /Pertemuan Bu Ani dan Pak Budi/i },
+  { role: "lecturer", path: "/lecturer/invitations/inv-001", marker: /Pertemuan Tim Akademik/i },
   { role: "lecturer", path: "/lecturer/schedule", marker: /Jadwal saya/i },
-  { role: "lecturer", path: "/lecturer/profile", marker: /^Profil$/i },
+  { role: "lecturer", path: "/lecturer/profile", marker: /Profil & tautan/i },
   { role: "coordinator", path: "/coordinator/dashboard", marker: /Selamat datang, Koordinator/i },
   { role: "coordinator", path: "/coordinator/requests", marker: /^Permintaan jadwal$/i },
   { role: "coordinator", path: "/coordinator/requests/new", marker: /Buat jadwal baru/i },
@@ -27,7 +27,7 @@ const routeCases: RouteCase[] = [
   { role: "coordinator", path: "/coordinator/audit", marker: /Audit scheduling/i },
   { role: "admin", path: "/admin/dashboard", marker: /Selamat datang, Admin/i },
   { role: "admin", path: "/admin/users", marker: /^Pengguna$/i },
-  { role: "admin", path: "/admin/users/user-l1", marker: /Dr. Ani Widya/i },
+  { role: "admin", path: "/admin/users/user-l1", marker: /Dosen 01/i },
   { role: "admin", path: "/admin/roles", marker: /Role & akses/i },
   { role: "admin", path: "/admin/settings", marker: /Pengaturan sistem/i },
   { role: "admin", path: "/admin/academic-periods", marker: /Periode akademik/i },

@@ -17,13 +17,15 @@ import {
   X,
 } from "lucide-react";
 import { useEffect, useState } from "react";
-import { Navigate, useNavigate } from "react-router-dom";
+import { Navigate, useLocation, useNavigate } from "react-router-dom";
 import { BrandLogo } from "../components/BrandLogo";
 import { Toast } from "../components/feedback";
 import { Badge, Button, TextInput } from "../components/ui";
 import { roleHomeRoutes } from "../config/access";
+import { isMockApi } from "../config/product";
 import { useAuth } from "../features/auth/AuthContext";
 import { mockAccounts } from "../mocks/fixtures";
+import { authService } from "../services/auth";
 import type { UserRole } from "../types/domain";
 
 const roleDescriptions: Record<UserRole, string> = {
@@ -57,10 +59,14 @@ const loginNavItems = [
 type LoginSection = (typeof loginNavItems)[number]["id"];
 
 export function LoginPage() {
-  const { user, signInAs } = useAuth();
+  const { user, signInAs, loadError, refreshSession } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
   const [loadingRole, setLoadingRole] = useState<UserRole | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [magicEmail, setMagicEmail] = useState("");
+  const [magicSending, setMagicSending] = useState(false);
+  const [magicSent, setMagicSent] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [activeSection, setActiveSection] = useState<LoginSection>("beranda");
 
@@ -93,15 +99,53 @@ export function LoginPage() {
     return () => document.removeEventListener("keydown", closeOnEscape);
   }, [menuOpen]);
 
-  if (user) return <Navigate to={roleHomeRoutes[user.role]} replace />;
+  const stateFrom = (location.state as { from?: unknown } | null)?.from;
+  const returnTo = (() => {
+    if (typeof stateFrom === "string" && stateFrom.startsWith("/") && !stateFrom.startsWith("//")) return stateFrom;
+    if (stateFrom && typeof stateFrom === "object" && "pathname" in stateFrom) {
+      const route = stateFrom as { pathname?: string; search?: string; hash?: string };
+      if (route.pathname?.startsWith("/") && !route.pathname.startsWith("//")) {
+        return `${route.pathname}${route.search ?? ""}${route.hash ?? ""}`;
+      }
+    }
+    return "/";
+  })();
+
+  if (user) {
+    return <Navigate to={returnTo === "/" ? roleHomeRoutes[user.role] : returnTo} replace />;
+  }
 
   const handleMockLogin = async (role: UserRole) => {
     setLoadingRole(role);
     try {
       const signedIn = await signInAs(role);
-      navigate(roleHomeRoutes[signedIn.role], { replace: true });
+      navigate(returnTo === "/" ? roleHomeRoutes[signedIn.role] : returnTo, { replace: true });
+    } catch (caught) {
+      setNotice(caught instanceof Error ? caught.message : "Akun demo belum dapat dibuka.");
     } finally {
       setLoadingRole(null);
+    }
+  };
+
+  const startOAuth = (provider: "google" | "microsoft") => {
+    setNotice(null);
+    try {
+      authService.startOAuth(provider, returnTo);
+    } catch (caught) {
+      setNotice(caught instanceof Error ? caught.message : "OAuth belum dapat dimulai.");
+    }
+  };
+
+  const requestMagicLink = async () => {
+    setMagicSending(true);
+    setNotice(null);
+    try {
+      await authService.requestMagicLink(magicEmail, returnTo);
+      setMagicSent(true);
+    } catch (caught) {
+      setNotice(caught instanceof Error ? caught.message : "Tautan belum dapat dikirim.");
+    } finally {
+      setMagicSending(false);
     }
   };
 
@@ -141,7 +185,7 @@ export function LoginPage() {
 
           <div className="flex items-center gap-2">
             <a href="#akses-demo" className="button-primary hidden shrink-0 sm:inline-flex">
-              Akses Demo <ArrowRight size={16} aria-hidden="true" />
+              {isMockApi ? "Akses Demo" : "Masuk"} <ArrowRight size={16} aria-hidden="true" />
             </a>
             <button
               type="button"
@@ -164,7 +208,7 @@ export function LoginPage() {
                   {item.label}
                 </a>
               ))}
-              <a href="#akses-demo" onClick={() => setMenuOpen(false)} className="button-primary mt-2 w-full">Akses Demo</a>
+              <a href="#akses-demo" onClick={() => setMenuOpen(false)} className="button-primary mt-2 w-full">{isMockApi ? "Akses Demo" : "Masuk"}</a>
             </div>
           </nav>
         )}
@@ -183,7 +227,7 @@ export function LoginPage() {
             </p>
 
             <div className="mt-8 flex flex-wrap gap-3">
-              <a href="#akses-demo" className="button-primary px-6">Mulai Demo <ArrowRight size={17} aria-hidden="true" /></a>
+              <a href="#akses-demo" className="button-primary px-6">{isMockApi ? "Mulai Demo" : "Masuk ke Sistem"} <ArrowRight size={17} aria-hidden="true" /></a>
               <a href="#fitur" onClick={() => navigateTo("fitur")} className="button-secondary px-6">Jelajahi Fitur</a>
             </div>
 
@@ -197,9 +241,9 @@ export function LoginPage() {
 
             <dl className="mt-10 grid max-w-2xl grid-cols-3 border-t border-slate-300/80 pt-7">
               {[
-                ["3", "Role pengguna"],
+                ["M1", "Fase aktif"],
                 ["WIB", "Zona waktu"],
-                ["24", "Route teruji"],
+                ["3", "Role terpisah"],
               ].map(([value, label]) => (
                 <div key={label}>
                   <dt className="text-2xl font-black text-slate-950 sm:text-3xl">{value}</dt>
@@ -214,21 +258,21 @@ export function LoginPage() {
               <div>
                 <p className="text-[11px] font-extrabold uppercase tracking-[0.16em] text-primary">Akses sistem</p>
                 <h2 id="login-panel-title" className="mt-2 text-2xl font-black tracking-tight text-slate-950 sm:text-3xl">Selamat datang</h2>
-                <p className="mt-2 text-sm leading-6 text-slate-600">Pilih akun untuk menjelajahi workspace sesuai role.</p>
+                <p className="mt-2 text-sm leading-6 text-slate-600">{isMockApi ? "Pilih akun demo atau gunakan jalur identitas kampus." : "Masuk dengan identitas kampus untuk membuka ruang kerja sesuai role."}</p>
               </div>
               <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-primary-soft text-primary">
                 <Users size={20} aria-hidden="true" />
               </span>
             </div>
 
-            <div className="mt-5 rounded-2xl border border-amber-200 bg-amber-50 p-3.5 text-xs leading-5 text-amber-900">
+            {isMockApi && <div className="mt-5 rounded-2xl border border-amber-200 bg-amber-50 p-3.5 text-xs leading-5 text-amber-900">
               <div className="flex gap-2.5">
                 <Building2 className="mt-0.5 shrink-0" size={16} aria-hidden="true" />
-                <p><strong>Mode demo aktif.</strong> Identity dan permission production tetap diverifikasi backend.</p>
+                <p><strong>Mode demo aktif.</strong> Data tersimpan lokal pada perangkat ini. Role production tetap ditentukan backend.</p>
               </div>
-            </div>
+            </div>}
 
-            <div className="mt-5 space-y-2.5">
+            {isMockApi && <div className="mt-5 space-y-2.5">
               {mockAccounts.map((account) => {
                 const RoleIcon = rolePresentation[account.role].icon;
                 return (
@@ -252,32 +296,34 @@ export function LoginPage() {
                   </button>
                 );
               })}
-            </div>
+            </div>}
 
             <div className="my-5 flex items-center gap-3 text-[10px] font-extrabold uppercase tracking-[0.13em] text-slate-400">
-              <span className="h-px flex-1 bg-slate-200" /> Integrasi production <span className="h-px flex-1 bg-slate-200" />
+              <span className="h-px flex-1 bg-slate-200" /> Identitas kampus <span className="h-px flex-1 bg-slate-200" />
             </div>
 
             <div className="grid gap-2.5 sm:grid-cols-2">
-              <Button variant="secondary" onClick={() => setNotice("OAuth Google adalah integration point backend dan belum aktif pada prototype.")}>Google</Button>
-              <Button variant="secondary" onClick={() => setNotice("OAuth Microsoft adalah integration point backend dan belum aktif pada prototype.")}>Microsoft</Button>
+              <Button variant="secondary" onClick={() => startOAuth("microsoft")}>Microsoft</Button>
+              <Button variant="secondary" onClick={() => startOAuth("google")}>Google</Button>
             </div>
             <form
               className="mt-2.5 flex gap-2"
               onSubmit={(event) => {
                 event.preventDefault();
-                setNotice("Magic link email kampus belum dikirim. Endpoint backend belum tersedia.");
+                void requestMagicLink();
               }}
             >
               <label className="sr-only" htmlFor="campus-email">Email kampus</label>
-              <TextInput id="campus-email" type="email" required placeholder="nama@telkomuniversity.ac.id" />
-              <Button variant="secondary" type="submit" aria-label="Kirim tautan ke email kampus"><Mail size={18} aria-hidden="true" /></Button>
+              <TextInput id="campus-email" type="email" required value={magicEmail} onChange={(event) => setMagicEmail(event.target.value)} placeholder="nama@telkomuniversity.ac.id" autoComplete="email" />
+              <Button variant="secondary" type="submit" disabled={magicSending} aria-label="Kirim tautan ke email kampus"><Mail size={18} aria-hidden="true" /></Button>
             </form>
+            {magicSent && <div className="mt-3"><Toast>Jika email terdaftar, tautan masuk akan segera dikirim. Periksa inbox dan folder spam.</Toast></div>}
+            {loadError && <div className="mt-3"><Toast tone="error">{loadError} <button type="button" className="ml-1 underline" onClick={() => void refreshSession()}>Coba lagi</button></Toast></div>}
             {notice && <div className="mt-3"><Toast tone="info">{notice}</Toast></div>}
 
             <p className="mt-4 flex items-start gap-2 text-[11px] leading-5 text-slate-500">
               <ShieldCheck className="mt-0.5 shrink-0 text-emerald-600" size={14} aria-hidden="true" />
-              Scope kalender production dirancang free/busy-only; judul dan isi acara tidak dibaca secara default.
+              Login M1 hanya meminta identitas dasar. Izin kalender diminta terpisah pada fase integrasi kalender.
             </p>
           </section>
         </div>
@@ -287,14 +333,14 @@ export function LoginPage() {
         <div className="mx-auto max-w-[1280px] px-5 sm:px-8 lg:px-10">
           <div className="max-w-2xl">
             <p className="text-xs font-extrabold uppercase tracking-[0.15em] text-primary">Fitur utama</p>
-            <h2 className="mt-3 text-3xl font-black tracking-tight text-slate-950 sm:text-4xl">Dari ketersediaan sampai booking, tetap terkontrol.</h2>
-            <p className="mt-4 text-sm leading-7 text-slate-600">Setiap role mendapat alat yang tepat tanpa membuka akses di luar kewenangannya.</p>
+            <h2 className="mt-3 text-3xl font-black tracking-tight text-slate-950 sm:text-4xl">Mulai dari input yang jelas, berkembang sesuai milestone.</h2>
+            <p className="mt-4 text-sm leading-7 text-slate-600">M1 mengaktifkan identitas, penautan Telegram, dan form ketersediaan. Solver, sidang, serta kalender hadir bertahap setelah kontraknya siap.</p>
           </div>
           <div className="mt-10 grid gap-5 md:grid-cols-3">
             {[
               [CalendarCheck2, "Ketersediaan mingguan", "Dosen memilih slot kosong, melihat busy calendar, dan melakukan override hanya melalui konfirmasi."],
-              [BookOpenCheck, "Proposal terjelaskan", "Koordinator meninjau Top-3 hasil solver beserta breakdown score tanpa mengurutkan ulang di frontend."],
-              [History, "Jejak keputusan", "Approval, relaksasi, perubahan role, dan status proses tetap terlihat melalui audit trail."],
+              [BookOpenCheck, "Solver deterministik · M3", "Top-3 dan penjelasan akan berasal dari CP-SAT; frontend tidak menghitung atau mengurutkan ulang hasil."],
+              [History, "Approval & audit · M4", "Proposal sidang tetap menunggu persetujuan sebelum booking dan notifikasi dijalankan."],
             ].map(([Icon, title, text], index) => {
               const Visual = Icon as typeof CalendarCheck2;
               return (

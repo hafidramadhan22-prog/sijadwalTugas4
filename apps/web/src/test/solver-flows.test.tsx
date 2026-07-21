@@ -14,6 +14,13 @@ describe("hasil solver, relaksasi, dan approval", () => {
   it("R5 membutuhkan alasan dan menjaga warning zero double booking", async () => {
     const user = userEvent.setup();
     renderApp("/coordinator/requests/req-004/relaxation", "coordinator");
+    for (let rung = 0; rung < 4; rung += 1) {
+      await user.click(
+        await screen.findByRole("button", {
+          name: /Tolak — lihat saran berikutnya/i,
+        }),
+      );
+    }
     const applyButton = await screen.findByRole("button", {
       name: /Ajukan override dan solve ulang/i,
     });

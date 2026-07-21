@@ -5,7 +5,7 @@ import { Toast } from "../../components/feedback";
 import { Badge, Button, Card, FormField, PageHeader, TextInput } from "../../components/ui";
 import {
   DEFAULT_TIMEZONE,
-  PROVISIONAL_NEGOTIATION_ROUND_LIMIT,
+  NEGOTIATION_ROUND_LIMIT,
 } from "../../config/product";
 import { useAuth } from "../../features/auth/AuthContext";
 import { mockParticipants } from "../../mocks/fixtures";
@@ -38,7 +38,7 @@ type Errors = Partial<Record<keyof FormState, string>>;
 const initialForm: FormState = {
   title: "",
   description: "",
-  type: "structural_meeting",
+  type: "rapat_struktural",
   requiredParticipantIds: [],
   optionalParticipantIds: [],
   durationMinutes: 60,
@@ -171,7 +171,7 @@ export function RequestFormPage() {
         <Card>
           <dl className="grid gap-x-8 gap-y-6 sm:grid-cols-2">
             <div className="sm:col-span-2"><dt className="text-xs font-bold uppercase text-slate-500">Judul</dt><dd className="mt-1 text-lg font-extrabold text-slate-950">{form.title}</dd></div>
-            <div><dt className="text-xs font-bold uppercase text-slate-500">Jenis</dt><dd className="mt-1 text-sm font-semibold">{form.type === "structural_meeting" ? "Rapat struktural" : "Meeting spesifik"}</dd></div>
+            <div><dt className="text-xs font-bold uppercase text-slate-500">Jenis</dt><dd className="mt-1 text-sm font-semibold">{form.type === "rapat_struktural" ? "Rapat struktural" : "Meeting spesifik"}</dd></div>
             <div><dt className="text-xs font-bold uppercase text-slate-500">Pemohon</dt><dd className="mt-1 text-sm font-semibold">{user?.name}</dd></div>
             <div><dt className="text-xs font-bold uppercase text-slate-500">Peserta wajib</dt><dd className="mt-1 text-sm font-semibold">{selectedParticipants(form.requiredParticipantIds, true).map((participant) => participant.name).join(", ")}</dd></div>
             <div><dt className="text-xs font-bold uppercase text-slate-500">Peserta opsional</dt><dd className="mt-1 text-sm font-semibold">{selectedParticipants(form.optionalParticipantIds, false).map((participant) => participant.name).join(", ") || "Tidak ada"}</dd></div>
@@ -180,7 +180,7 @@ export function RequestFormPage() {
             <div><dt className="text-xs font-bold uppercase text-slate-500">Rekurensi</dt><dd className="mt-1 text-sm font-semibold">{form.weekly ? `Mingguan · ${form.occurrences} occurrence` : "Tidak berulang"}</dd></div>
             <div><dt className="text-xs font-bold uppercase text-slate-500">Jumlah proposal</dt><dd className="mt-1 text-sm font-semibold">{form.proposalCount}</dd></div>
           </dl>
-          <div className="mt-7 rounded-xl border border-blue-200 bg-blue-50 p-4 text-sm leading-6 text-blue-900"><Info className="mr-2 inline" size={17} />Frontend tidak mencari slot. Setelah request pending, apps/api/n8n akan mengirim payload penuh ke solver ketika integrasi tersedia.</div>
+          <div className="mt-7 rounded-xl border border-blue-200 bg-blue-50 p-4 text-sm leading-6 text-blue-900"><Info className="mr-2 inline" size={17} />Frontend tidak mencari slot. Setelah request pending, API akan membentuk payload penuh untuk solver deterministik ketika integrasi tersedia.</div>
           <div className="mt-7 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
             <Button variant="secondary" onClick={() => setReviewing(false)}><ArrowLeft size={16} /> Kembali ubah</Button>
             <Button disabled={submitting} onClick={() => void submit()}><CalendarPlus size={17} /> {submitting ? "Membuat…" : "Buat request pending"}</Button>
@@ -198,7 +198,7 @@ export function RequestFormPage() {
         <div className="mt-6 grid gap-6 sm:grid-cols-2">
           <div className="sm:col-span-2"><FormField label="Judul rapat" required error={errors.title}><TextInput aria-label="Judul rapat" value={form.title} onChange={(event) => setForm({ ...form, title: event.target.value })} placeholder="Contoh: Rapat Evaluasi Kurikulum" /></FormField></div>
           <div className="sm:col-span-2"><FormField label="Deskripsi" hint="Opsional"><textarea className="input min-h-24 resize-y" aria-label="Deskripsi" value={form.description} onChange={(event) => setForm({ ...form, description: event.target.value })} /></FormField></div>
-          <FormField label="Jenis rapat" required><select className="select" aria-label="Jenis rapat" value={form.type} onChange={(event) => setForm({ ...form, type: event.target.value as SchedulingRequestType })}><option value="structural_meeting">Rapat struktural</option><option value="specific_meeting">Meeting spesifik</option></select></FormField>
+          <FormField label="Jenis rapat" required><select className="select" aria-label="Jenis rapat" value={form.type} onChange={(event) => setForm({ ...form, type: event.target.value as SchedulingRequestType })}><option value="rapat_struktural">Rapat struktural</option><option value="meet_spesifik">Meeting spesifik</option></select></FormField>
           <FormField label="Pemohon"><TextInput value={user?.name ?? ""} disabled aria-label="Pemohon atau koordinator" /></FormField>
         </div>
       </Card>
@@ -225,7 +225,7 @@ export function RequestFormPage() {
         </div>
         <div className="mt-6 rounded-xl border border-slate-200 p-4"><label className="flex cursor-pointer items-center gap-3 text-sm font-bold text-slate-800"><input type="checkbox" checked={form.weekly} onChange={(event) => setForm({ ...form, weekly: event.target.checked })} /> Rapat berulang setiap minggu</label>{form.weekly && <div className="mt-4 max-w-xs"><FormField label="Jumlah occurrence" error={errors.occurrences}><TextInput type="number" min={2} aria-label="Jumlah occurrence" value={form.occurrences} onChange={(event) => setForm({ ...form, occurrences: Number(event.target.value) })} /></FormField></div>}</div>
         <div className="mt-6"><FormField label="Catatan tambahan" hint="Opsional"><textarea className="input min-h-24 resize-y" aria-label="Catatan tambahan" value={form.notes} onChange={(event) => setForm({ ...form, notes: event.target.value })} /></FormField></div>
-        <div className="mt-5 rounded-xl bg-amber-50 p-4 text-sm text-amber-900">Bound negosiasi default {PROVISIONAL_NEGOTIATION_ROUND_LIMIT} masih proposal dan menunggu ratifikasi. Form ini tidak menetapkannya sebagai keputusan final.</div>
+        <div className="mt-5 rounded-xl bg-emerald-50 p-4 text-sm text-emerald-900">Batas negosiasi maksimal {NEGOTIATION_ROUND_LIMIT} ronde sudah locked. Setelah batas tercapai, alur harus bereskalasi ke relaksasi/koordinator.</div>
       </Card>
 
       <div className="flex justify-end"><Button type="submit">Tinjau permintaan <ArrowRight size={17} /></Button></div>

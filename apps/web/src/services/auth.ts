@@ -1,14 +1,34 @@
-import { isMockApi } from "../config/product";
+import { authPaths, isMockApi } from "../config/product";
 import { mockAccounts } from "../mocks/fixtures";
 import type { User, UserRole } from "../types/domain";
-import { apiRequest, mockDelay } from "./client";
+import { apiRequest, apiUrl, mockDelay, ServiceError } from "./client";
 
 export const MOCK_SESSION_KEY = "sijadwal.mock-session";
+
+function requireConfiguredPath(path: string, label: string): string {
+  if (!path) {
+    throw new Error(
+      `${label} belum dikonfigurasi. Isi path integrasi pada apps/web/.env.`,
+    );
+  }
+  return path;
+}
+
+function safeReturnTo(returnTo?: string): string {
+  return returnTo?.startsWith("/") && !returnTo.startsWith("//")
+    ? returnTo
+    : "/";
+}
 
 export const authService = {
   async getCurrentUser(): Promise<User | null> {
     if (!isMockApi) {
-      return apiRequest<User>("/me");
+      try {
+        return await apiRequest<User>("/me");
+      } catch (caught) {
+        if (caught instanceof ServiceError && caught.status === 401) return null;
+        throw caught;
+      }
     }
     await mockDelay(40);
     const raw = window.localStorage.getItem(MOCK_SESSION_KEY);
@@ -19,6 +39,28 @@ export const authService = {
       window.localStorage.removeItem(MOCK_SESSION_KEY);
       return null;
     }
+  },
+
+  startOAuth(provider: "google" | "microsoft", returnTo?: string): void {
+    const path = requireConfiguredPath(
+      authPaths[provider],
+      `OAuth ${provider === "google" ? "Google" : "Microsoft"}`,
+    );
+    const target = new URL(apiUrl(path));
+    target.searchParams.set("return_to", safeReturnTo(returnTo));
+    window.location.assign(target.toString());
+  },
+
+  async requestMagicLink(email: string, returnTo?: string): Promise<void> {
+    if (isMockApi) {
+      await mockDelay();
+      return;
+    }
+    const path = requireConfiguredPath(authPaths.magicLink, "Magic link");
+    await apiRequest<void>(path, {
+      method: "POST",
+      body: JSON.stringify({ email, return_to: safeReturnTo(returnTo) }),
+    });
   },
 
   async signInAs(role: UserRole): Promise<User> {
@@ -35,7 +77,12 @@ export const authService = {
   },
 
   async signOut(): Promise<void> {
-    await mockDelay(20);
-    window.localStorage.removeItem(MOCK_SESSION_KEY);
+    if (isMockApi) {
+      await mockDelay(20);
+      window.localStorage.removeItem(MOCK_SESSION_KEY);
+      return;
+    }
+    const path = requireConfiguredPath(authPaths.logout, "Logout");
+    await apiRequest<void>(path, { method: "POST" });
   },
 };

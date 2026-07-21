@@ -16,7 +16,7 @@ describe("form scheduling request", () => {
     const user = userEvent.setup();
     renderApp("/coordinator/requests/new", "coordinator");
     await user.type(await screen.findByLabelText("Judul rapat"), "Rapat Uji");
-    await user.click(screen.getByLabelText("Peserta wajib Dr. Ani Widya"));
+    await user.click(screen.getByLabelText("Peserta wajib Dosen 01"));
     await user.clear(screen.getByLabelText("Tanggal mulai window"));
     await user.type(screen.getByLabelText("Tanggal mulai window"), "2026-07-25");
     await user.clear(screen.getByLabelText("Tanggal selesai window"));
@@ -29,7 +29,7 @@ describe("form scheduling request", () => {
     const user = userEvent.setup();
     renderApp("/coordinator/requests/new", "coordinator");
     await user.type(await screen.findByLabelText("Judul rapat"), "Rapat Uji Integrasi");
-    await user.click(screen.getByLabelText("Peserta wajib Dr. Ani Widya"));
+    await user.click(screen.getByLabelText("Peserta wajib Dosen 01"));
     await user.click(screen.getByRole("button", { name: /Tinjau permintaan/i }));
     expect(await screen.findByRole("heading", { name: "Tinjau permintaan" })).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: /Buat request pending/i }));

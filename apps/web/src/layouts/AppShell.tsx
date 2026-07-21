@@ -22,7 +22,7 @@ import { useState } from "react";
 import { NavLink, Outlet, useNavigate } from "react-router-dom";
 import { BrandLogo } from "../components/BrandLogo";
 import { Badge } from "../components/ui";
-import { roleLabels } from "../config/product";
+import { isMockApi, roleLabels, showFutureWorkspaces } from "../config/product";
 import { useAuth } from "../features/auth/AuthContext";
 import type { UserRole } from "../types/domain";
 
@@ -60,6 +60,20 @@ const navigation: Record<UserRole, readonly NavItem[]> = {
   ],
 };
 
+const m1Navigation: Record<UserRole, readonly NavItem[]> = {
+  lecturer: [
+    { label: "Beranda", to: "/lecturer/dashboard", icon: LayoutDashboard },
+    { label: "Ketersediaan", to: "/lecturer/availability", icon: CalendarCheck },
+    { label: "Profil & Telegram", to: "/lecturer/profile", icon: UserCircle },
+  ],
+  coordinator: [
+    { label: "Dashboard", to: "/coordinator/dashboard", icon: LayoutDashboard },
+  ],
+  admin: [
+    { label: "Dashboard", to: "/admin/dashboard", icon: LayoutDashboard },
+  ],
+};
+
 function initials(name: string) {
   return name
     .split(" ")
@@ -80,7 +94,9 @@ export function AppShell() {
     navigate("/login", { replace: true });
   };
 
-  const navItems = navigation[user.role];
+  const navItems = showFutureWorkspaces
+    ? navigation[user.role]
+    : m1Navigation[user.role];
 
   return (
     <div className="app-canvas min-h-screen">
@@ -113,7 +129,7 @@ export function AppShell() {
           </nav>
 
           <div className="ml-auto flex shrink-0 items-center gap-2 sm:gap-3">
-            <span className="hidden 2xl:inline-flex"><Badge tone="warning">Data demo</Badge></span>
+            {isMockApi && <span className="hidden 2xl:inline-flex"><Badge tone="warning">Mode demo</Badge></span>}
             <div className="hidden border-l border-slate-200 pl-4 text-right 2xl:block">
               <p className="max-w-44 truncate text-sm font-extrabold text-slate-950">{user.name}</p>
               <p className="text-[11px] font-semibold text-slate-500">{roleLabels[user.role]}</p>

@@ -3,6 +3,9 @@
 Frontend React + Vite + TypeScript + Tailwind untuk SIJADWAL-AI Fakultas
 Informatika, Telkom University.
 
+Dokumentasi arsitektur lengkap tersedia di
+[`docs/arsitektur-website`](../../docs/arsitektur-website/README.md).
+
 Fase aktif adalah **M1**:
 
 - login/identitas kampus;

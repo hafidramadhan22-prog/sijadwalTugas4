@@ -56,6 +56,7 @@ docs/         SATU set dokumen untuk seluruh sistem — lihat indeks di bawah
 | [DEVELOPMENT_PLAN.md](docs/DEVELOPMENT_PLAN.md) | Single source of truth keputusan + **changelog versi** |
 | [SPEC.md](docs/SPEC.md) | SRS: FR per modul (FR-J8/J4/J3/P) + MoSCoW + acceptance criteria |
 | [ARCHITECTURE.md](docs/ARCHITECTURE.md) | Teknik murni: topology, sequence, skema DB, resource budget |
+| [Arsitektur Website](docs/arsitektur-website/README.md) | Arsitektur, keamanan, integrasi, operasional, dan roadmap khusus `apps/web` |
 | [TECH_STACK.md](docs/TECH_STACK.md) | Stack per layer + tabel teknologi yang ditolak |
 | [USER_JOURNEY.md](docs/USER_JOURNEY.md) | Journey per aktor, traceable ke FR & demo case |
 | [DEMO_CASES.md](docs/DEMO_CASES.md) | Requirement sebagai cerita + copywriting verbatim |

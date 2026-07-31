@@ -10,7 +10,7 @@ export function LoadingScreen() {
           <BrandLogo inverse />
         </div>
         <LoaderCircle className="mx-auto animate-spin text-red-300" aria-hidden="true" />
-        <p className="mt-3 text-sm font-semibold text-slate-300">Memuat SIJADWAL-AI…</p>
+        <p className="mt-3 text-sm font-semibold text-slate-300">Memuat SiTa…</p>
       </div>
     </main>
   );

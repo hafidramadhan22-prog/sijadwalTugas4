@@ -1,30 +1,17 @@
-# apps/web — SIJADWAL-AI
+# Frontend SiTa
 
-Frontend React + Vite + TypeScript + Tailwind untuk SIJADWAL-AI Fakultas
-Informatika, Telkom University.
+Frontend React, Vite, TypeScript, dan Tailwind untuk demo SiTa Fakultas Informatika Telkom University.
 
-Dokumentasi arsitektur lengkap tersedia di
-[`docs/arsitektur-website`](../../docs/arsitektur-website/README.md).
+Versi ini sengaja disederhanakan menjadi dua role:
 
-Fase aktif adalah **M1**:
+- **Dosen** membuat event, menambahkan peserta, menjawab undangan, dan melihat preview kalender setelah event diterima.
+- **Admin** memantau seluruh event, data dosen, dan status integrasi.
 
-- login/identitas kampus;
-- penautan Telegram satu kali;
-- dashboard dosen;
-- form ketersediaan mingguan ala crab.fit.
+Seluruh alur masih berupa demo frontend. Data disimpan pada `localStorage`; tidak ada undangan, pesan Telegram, atau event kalender yang benar-benar dikirim.
 
-Fitur solver, sidang, kalender OAuth, dan administrasi lengkap tetap tersedia
-sebagai prototype ber-feature-flag, tetapi default tidak ditampilkan sebagai
-fitur aktif.
+## Menjalankan aplikasi
 
-## Requirement
-
-- Node.js 20 LTS atau lebih baru.
-- npm 10 atau lebih baru.
-
-## Menjalankan mode demo lokal
-
-PowerShell:
+Requirement: Node.js 20 LTS atau lebih baru dan npm 10 atau lebih baru.
 
 ```powershell
 cd C:\sijadwal\apps\web
@@ -33,43 +20,38 @@ npm install
 npm run dev
 ```
 
-Buka URL yang dicetak Vite, default `http://localhost:5173`.
+Buka URL yang dicetak Vite, biasanya `http://localhost:5173`. Pada halaman masuk, pilih **Dosen** atau **Admin** tanpa memasukkan password.
 
-Mode demo menyediakan akun generik Dosen, Koordinator, dan Admin. Hanya
-permukaan M1 yang aktif secara default. Gunakan token berikut untuk mencoba
-penautan Telegram:
+Jika dependensi sudah pernah dipasang dan file `.env` sudah tersedia, cukup jalankan:
 
-```text
-http://localhost:5173/link/telegram?token=demo-link-valid
+```powershell
+cd C:\sijadwal\apps\web
+npm run dev
 ```
 
-Variasi edge case demo:
+## Alur demo Dosen
 
-- `demo-link-expired`
-- `demo-link-used`
-- `demo-link-conflict`
+1. Pilih **Masuk sebagai Dosen**.
+2. Buka **Buat Event**.
+3. Isi nama, agenda, tanggal, jam, dan lokasi.
+4. Pilih dosen dari daftar atau tambahkan nama dan email peserta.
+5. Buat event, lalu gunakan **Simulasikan peserta menerima** pada detail event.
+6. Setelah semua peserta menerima, preview kalender menampilkan judul, waktu, lokasi, peserta, dan deskripsi agenda.
 
-## Environment variables
+Halaman **Undangan** juga memiliki tombol **Terima** dan **Tidak Bisa** untuk mencoba alur dari sisi peserta.
+
+## Integrasi yang belum aktif
+
+Tombol Google Calendar dan Microsoft Calendar sengaja dinonaktifkan. Integrasi asli memerlukan backend, OAuth, serta izin kalender dan tidak dibuat pada demo frontend ini. Bot Telegram juga baru ditampilkan sebagai rancangan satu bot untuk seluruh pengguna.
+
+## Environment
 
 ```env
 VITE_API_BASE_URL=http://localhost:8000
 VITE_USE_MOCK_API=true
-VITE_ENABLE_FUTURE_WORKSPACES=false
-VITE_ENABLE_TIME_PREFERENCE=false
 ```
 
-- `VITE_USE_MOCK_API=true` mengaktifkan fixture/localStorage secara eksplisit.
-- Jika variable tersebut tidak diisi, build memakai mode API dan tidak
-  mempercayai role dari localStorage.
-- `VITE_ENABLE_FUTURE_WORKSPACES=true` hanya untuk melihat prototype M3–M5.
-- `VITE_ENABLE_TIME_PREFERENCE=true` hanya dipakai setelah kontrak
-  `dosen_preferensi` tersedia.
-- Path OAuth, magic-link, logout, dan Telegram dibiarkan kosong sampai kontrak
-  OpenAPI J8 dikunci. Frontend akan menampilkan pesan konfigurasi yang aman,
-  bukan membuat endpoint spekulatif.
-
-Jangan menaruh OAuth secret, token bot, SMTP secret, atau credential database
-di variable Vite. Semua variable frontend dapat dilihat pengguna.
+Path auth dan Telegram boleh dibiarkan kosong pada demo. Jangan menyimpan OAuth secret, token bot, SMTP secret, atau credential database di variable Vite karena seluruh variable frontend dapat dilihat pengguna.
 
 ## Pemeriksaan kualitas
 
@@ -79,39 +61,29 @@ npm run test
 npm run build
 ```
 
-## Route M1
+## Route aktif
 
 Publik:
 
 - `/login`
-- `/link/telegram?token=...`
+- `/link/telegram?token=demo-link-valid`
 - `/403`
 
 Dosen:
 
 - `/lecturer/dashboard`
-- `/lecturer/availability`
+- `/lecturer/events`
+- `/lecturer/events/new`
+- `/lecturer/events/:id`
+- `/lecturer/invitations`
 - `/lecturer/profile`
 
-Koordinator dan Admin tetap mempunyai dashboard role, tetapi pada M1 berisi
-status milestone yang jujur. Route prototype lanjutan berada di balik
-`VITE_ENABLE_FUTURE_WORKSPACES`.
+Admin:
 
-## Batas keamanan
+- `/admin/dashboard`
+- `/admin/events`
+- `/admin/events/:id`
+- `/admin/users`
+- `/admin/integrations`
 
-- Browser hanya memanggil `apps/api`; tidak memanggil Hermes Agent, solver,
-  atau database secara langsung.
-- Hermes Agent adalah gateway/orchestrator tipis. Penjadwalan tetap dilakukan
-  CP-SAT secara deterministik.
-- Route guard frontend hanya untuk UX. API tetap wajib memvalidasi identity,
-  ownership, role, conflict, approval, dan audit.
-- Role production berasal dari `/me`, bukan pilihan pengguna.
-- Judul kalender tidak pernah ditampilkan. Pada M5 judul dibaca untuk
-  klasifikasi, disimpan terenkripsi, dan dihapus ketika koneksi kalender
-  dicabut.
-
-## Aset brand
-
-Taruh aset resmi yang sudah disetujui pada
-`public/brand/telkom-university-logo.svg`. Selama aset resmi belum tersedia,
-aplikasi memakai text lockup dan token warna provisional.
+Route guard frontend membantu UX demo. Pada produksi, backend tetap harus memvalidasi identitas, role, ownership, dan izin setiap operasi.

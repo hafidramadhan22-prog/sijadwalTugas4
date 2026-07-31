@@ -5,6 +5,17 @@ import { apiRequest, apiUrl, mockDelay, ServiceError } from "./client";
 
 export const MOCK_SESSION_KEY = "sijadwal.mock-session";
 
+function isDemoUser(value: unknown): value is User {
+  if (!value || typeof value !== "object") return false;
+  const candidate = value as Partial<User>;
+  return (
+    typeof candidate.id === "string" &&
+    typeof candidate.name === "string" &&
+    typeof candidate.email === "string" &&
+    (candidate.role === "lecturer" || candidate.role === "admin")
+  );
+}
+
 function requireConfiguredPath(path: string, label: string): string {
   if (!path) {
     throw new Error(
@@ -34,7 +45,10 @@ export const authService = {
     const raw = window.localStorage.getItem(MOCK_SESSION_KEY);
     if (!raw) return null;
     try {
-      return JSON.parse(raw) as User;
+      const stored = JSON.parse(raw) as unknown;
+      if (isDemoUser(stored)) return stored;
+      window.localStorage.removeItem(MOCK_SESSION_KEY);
+      return null;
     } catch {
       window.localStorage.removeItem(MOCK_SESSION_KEY);
       return null;

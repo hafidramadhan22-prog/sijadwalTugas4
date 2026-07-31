@@ -1,4 +1,4 @@
-import { screen } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import type { UserRole } from "../types/domain";
@@ -12,33 +12,24 @@ interface NavigationCase {
 }
 
 const navigationCases: NavigationCase[] = [
-  { role: "lecturer", home: "/lecturer/dashboard", link: "Beranda", heading: /Dosen Demo/i },
-  { role: "lecturer", home: "/lecturer/dashboard", link: "Ketersediaan", heading: /Kalender ketersediaan/i },
-  { role: "lecturer", home: "/lecturer/dashboard", link: "Undangan", heading: /^Undangan$/i },
-  { role: "lecturer", home: "/lecturer/dashboard", link: "Jadwal Saya", heading: /Jadwal saya/i },
-  { role: "lecturer", home: "/lecturer/dashboard", link: "Profil", heading: /Profil & tautan/i },
-  { role: "coordinator", home: "/coordinator/dashboard", link: "Dashboard", heading: /Selamat datang, Koordinator/i },
-  { role: "coordinator", home: "/coordinator/dashboard", link: "Permintaan Jadwal", heading: /^Permintaan jadwal$/i },
-  { role: "coordinator", home: "/coordinator/dashboard", link: "Buat Jadwal", heading: /Buat jadwal baru/i },
-  { role: "coordinator", home: "/coordinator/dashboard", link: "Kalender", heading: /Kalender koordinator/i },
-  { role: "coordinator", home: "/coordinator/dashboard", link: "Approval", heading: /Review sebelum booking/i },
-  { role: "coordinator", home: "/coordinator/dashboard", link: "Audit", heading: /Audit scheduling/i },
-  { role: "admin", home: "/admin/dashboard", link: "Dashboard", heading: /Selamat datang, Admin/i },
-  { role: "admin", home: "/admin/dashboard", link: "Pengguna", heading: /^Pengguna$/i },
-  { role: "admin", home: "/admin/dashboard", link: "Role & Akses", heading: /Role & akses/i },
-  { role: "admin", home: "/admin/dashboard", link: "Periode Akademik", heading: /Periode akademik/i },
-  { role: "admin", home: "/admin/dashboard", link: "Integrasi", heading: /^Integrasi$/i },
-  { role: "admin", home: "/admin/dashboard", link: "Pengaturan", heading: /Pengaturan sistem/i },
-  { role: "admin", home: "/admin/dashboard", link: "Audit Log", heading: /Audit log/i },
-  { role: "admin", home: "/admin/dashboard", link: "Status Sistem", heading: /Status sistem/i },
+  { role: "lecturer", home: "/lecturer/dashboard", link: "Beranda", heading: /Selamat datang, Dosen Demo/i },
+  { role: "lecturer", home: "/lecturer/dashboard", link: "Buat Event", heading: /Satu form, langsung bagikan/i },
+  { role: "lecturer", home: "/lecturer/dashboard", link: "Event Saya", heading: /Event yang Anda buat/i },
+  { role: "lecturer", home: "/lecturer/dashboard", link: "Undangan", heading: /Event yang mengundang Anda/i },
+  { role: "lecturer", home: "/lecturer/dashboard", link: "Profil", heading: /^Dosen Demo$/i },
+  { role: "admin", home: "/admin/dashboard", link: "Dashboard", heading: /Pantau aktivitas SiTa/i },
+  { role: "admin", home: "/admin/dashboard", link: "Semua Event", heading: /^Semua event$/i },
+  { role: "admin", home: "/admin/dashboard", link: "Data Dosen", heading: /Dosen SiTa/i },
+  { role: "admin", home: "/admin/dashboard", link: "Integrasi", heading: /Satu bot, satu alur/i },
 ];
 
-describe("navigasi setiap role", () => {
+describe("navigasi dua role", () => {
   it.each(navigationCases)("$role dapat membuka menu $link", async ({ role, home, link, heading }) => {
     const user = userEvent.setup();
     renderApp(home, role);
-    await user.click(await screen.findByRole("link", { name: link }));
+    const navigation = await screen.findByRole("navigation", { name: "Navigasi utama" });
+    await user.click(within(navigation).getByRole("link", { name: link }));
     expect(await screen.findByRole("heading", { name: heading, level: 1 })).toBeInTheDocument();
-    expect(screen.queryByText(/403 · Akses ditolak/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Akses ditolak/i)).not.toBeInTheDocument();
   });
 });

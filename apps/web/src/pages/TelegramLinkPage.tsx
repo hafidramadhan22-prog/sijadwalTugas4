@@ -7,7 +7,7 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import { useEffect, useState } from "react";
-import { Link, useLocation, useNavigate } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import { BrandLogo } from "../components/BrandLogo";
 import { ErrorState } from "../components/feedback";
 import { Badge, Button, Card } from "../components/ui";
@@ -29,7 +29,6 @@ function tokenMessage(preview: TelegramLinkPreview): string {
 export function TelegramLinkPage() {
   const { user } = useAuth();
   const location = useLocation();
-  const navigate = useNavigate();
   const token = new URLSearchParams(location.search).get("token") ?? "";
   const [preview, setPreview] = useState<TelegramLinkPreview | null>(null);
   const [loading, setLoading] = useState(true);
@@ -70,7 +69,6 @@ export function TelegramLinkPage() {
     try {
       const status = await telegramService.confirm(token);
       setLinkedUsername(status.telegramUsername ?? preview.telegramUsername ?? null);
-      navigate("/link/telegram", { replace: true });
     } catch (caught) {
       setError(
         caught instanceof Error
@@ -86,7 +84,7 @@ export function TelegramLinkPage() {
     <main className="min-h-screen bg-slate-50">
       <header className="border-t-[3px] border-primary bg-white shadow-sm">
         <div className="mx-auto flex h-20 max-w-5xl items-center justify-between px-5 sm:px-8">
-          <Link to="/login" aria-label="Kembali ke SIJADWAL-AI">
+          <Link to="/login" aria-label="Kembali ke SiTa">
             <BrandLogo />
           </Link>
           <Badge tone="primary"><Link2 size={13} /> Penautan Telegram</Badge>
@@ -124,7 +122,7 @@ export function TelegramLinkPage() {
                 <p className="mt-2 text-sm leading-6 text-slate-600">
                   @{linkedUsername} dapat digunakan untuk mengirim ketersediaan. Setiap perubahan tetap meminta konfirmasi sebelum disimpan.
                 </p>
-                <Link to="/lecturer/dashboard" className="button-primary mt-6 inline-flex">Buka dashboard <ArrowRight size={16} /></Link>
+                <Link to="/lecturer/profile" className="button-primary mt-6 inline-flex">Kembali ke profil <ArrowRight size={16} /></Link>
               </div>
             )}
 
@@ -169,7 +167,7 @@ export function TelegramLinkPage() {
                   <Button onClick={() => void confirm()} disabled={submitting}>
                     {submitting ? "Menautkan…" : "Tautkan"}
                   </Button>
-                  <Link to="/lecturer/dashboard" className="button-secondary">Batal</Link>
+                  <Link to="/lecturer/profile" className="button-secondary">Batal</Link>
                 </div>
               </div>
             )}

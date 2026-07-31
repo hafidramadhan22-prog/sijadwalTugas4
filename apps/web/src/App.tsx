@@ -1,49 +1,30 @@
 import type { ReactNode } from "react";
 import { Navigate, Outlet, Route, Routes } from "react-router-dom";
-import { roleHomeRoutes } from "./config/access";
 import { LoadingScreen } from "./components/feedback";
+import { roleHomeRoutes } from "./config/access";
 import { RequireAccess } from "./features/auth/RequireAccess";
 import { useAuth } from "./features/auth/AuthContext";
 import { AppShell } from "./layouts/AppShell";
-import { LoginPage } from "./pages/LoginPage";
-import { TelegramLinkPage } from "./pages/TelegramLinkPage";
 import { ForbiddenPage } from "./pages/ForbiddenPage";
-import { MilestonePage } from "./pages/MilestonePage";
+import { LoginPage } from "./pages/LoginPage";
 import { NotFoundPage } from "./pages/NotFoundPage";
-import { AvailabilityPage } from "./pages/lecturer/AvailabilityPage";
+import { TelegramLinkPage } from "./pages/TelegramLinkPage";
 import {
-  InvitationDetailPage,
-  InvitationsPage,
-  LecturerDashboardPage,
-  LecturerProfilePage,
-  LecturerSchedulePage,
-} from "./pages/lecturer/LecturerPages";
-import { RequestFormPage } from "./pages/coordinator/RequestFormPage";
-import {
-  CoordinatorAuditPage,
-  CoordinatorCalendarPage,
-  CoordinatorDashboardPage,
-  RequestDetailPage,
-  RequestsPage,
-} from "./pages/coordinator/CoordinatorOverviewPages";
-import {
-  ApprovalPage,
-  RelaxationPage,
-  ResultsPage,
-} from "./pages/coordinator/CoordinatorFlowPages";
-import {
-  AcademicPeriodsPage,
-  AdminAuditLogsPage,
   AdminDashboardPage,
-  IntegrationsPage,
-  RolesPage,
-  SettingsPage,
-  SystemStatusPage,
-  UserDetailPage,
-  UsersPage,
+  AdminEventDetailPage,
+  AdminEventsPage,
+  AdminIntegrationsPage,
+  AdminUsersPage,
 } from "./pages/admin/AdminPages";
+import {
+  LecturerDashboardPage,
+  LecturerEventDetailPage,
+  LecturerEventsPage,
+  LecturerInvitationsPage,
+  LecturerProfilePage,
+  NewLecturerEventPage,
+} from "./pages/lecturer/LecturerPages";
 import type { Permission, UserRole } from "./types/domain";
-import { showFutureWorkspaces } from "./config/product";
 
 function HomeRedirect() {
   const { user, loading } = useAuth();
@@ -75,10 +56,6 @@ function RoleOutlet({ role }: { role: UserRole }) {
   );
 }
 
-function FutureFeature({ children, milestone }: { children: ReactNode; milestone: string }) {
-  return showFutureWorkspaces ? children : <MilestonePage milestone={milestone} />;
-}
-
 export function App() {
   return (
     <Routes>
@@ -90,44 +67,31 @@ export function App() {
       <Route element={<RequireAccess><AppShell /></RequireAccess>}>
         <Route path="lecturer" element={<RoleOutlet role="lecturer" />}>
           <Route path="dashboard" element={<LecturerDashboardPage />} />
-          <Route path="availability" element={<Guard role="lecturer" permission="availability:write-own"><AvailabilityPage /></Guard>} />
-          <Route path="invitations" element={<Guard role="lecturer" permission="invitation:respond-own"><FutureFeature milestone="M5"><InvitationsPage /></FutureFeature></Guard>} />
-          <Route path="invitations/:id" element={<Guard role="lecturer" permission="invitation:respond-own"><FutureFeature milestone="M5"><InvitationDetailPage /></FutureFeature></Guard>} />
-          <Route path="schedule" element={<Guard role="lecturer" permission="schedule:read-own"><FutureFeature milestone="M5"><LecturerSchedulePage /></FutureFeature></Guard>} />
+          <Route path="events" element={<Guard role="lecturer" permission="event:read-own"><LecturerEventsPage /></Guard>} />
+          <Route path="events/new" element={<Guard role="lecturer" permission="event:create"><NewLecturerEventPage /></Guard>} />
+          <Route path="events/:id" element={<Guard role="lecturer" permission="event:read-own"><LecturerEventDetailPage /></Guard>} />
+          <Route path="invitations" element={<Guard role="lecturer" permission="invitation:respond-own"><LecturerInvitationsPage /></Guard>} />
           <Route path="profile" element={<LecturerProfilePage />} />
-        </Route>
-
-        <Route path="coordinator" element={<RoleOutlet role="coordinator" />}>
-          <Route path="dashboard" element={<FutureFeature milestone="M3–M4"><CoordinatorDashboardPage /></FutureFeature>} />
-          <Route path="requests" element={<Guard role="coordinator" permission="request:read-all"><FutureFeature milestone="M3–M4"><RequestsPage /></FutureFeature></Guard>} />
-          <Route path="requests/new" element={<Guard role="coordinator" permission="request:create"><FutureFeature milestone="M3–M4"><RequestFormPage /></FutureFeature></Guard>} />
-          <Route path="requests/:id" element={<Guard role="coordinator" permission="request:read-all"><FutureFeature milestone="M3–M4"><RequestDetailPage /></FutureFeature></Guard>} />
-          <Route path="requests/:id/results" element={<Guard role="coordinator" permission="request:resolve"><FutureFeature milestone="M3"><ResultsPage /></FutureFeature></Guard>} />
-          <Route path="requests/:id/relaxation" element={<Guard role="coordinator" permission="relaxation:apply"><FutureFeature milestone="M3"><RelaxationPage /></FutureFeature></Guard>} />
-          <Route path="requests/:id/approval" element={<Guard role="coordinator" permission="request:approve"><FutureFeature milestone="M4"><ApprovalPage /></FutureFeature></Guard>} />
-          <Route path="calendar" element={<FutureFeature milestone="M3–M4"><CoordinatorCalendarPage /></FutureFeature>} />
-          <Route path="audit" element={<Guard role="coordinator" permission="audit:read"><FutureFeature milestone="M4"><CoordinatorAuditPage /></FutureFeature></Guard>} />
+          <Route path="availability" element={<Navigate to="/lecturer/events/new" replace />} />
         </Route>
 
         <Route path="admin" element={<RoleOutlet role="admin" />}>
-          <Route path="dashboard" element={<FutureFeature milestone="Post-MVP"><AdminDashboardPage /></FutureFeature>} />
-          <Route path="users" element={<Guard role="admin" permission="user:read"><FutureFeature milestone="Post-MVP"><UsersPage /></FutureFeature></Guard>} />
-          <Route path="users/:id" element={<Guard role="admin" permission="user:manage"><FutureFeature milestone="Post-MVP"><UserDetailPage /></FutureFeature></Guard>} />
-          <Route path="roles" element={<Guard role="admin" permission="user:manage"><FutureFeature milestone="Post-MVP"><RolesPage /></FutureFeature></Guard>} />
-          <Route path="settings" element={<Guard role="admin" permission="settings:manage"><FutureFeature milestone="Post-MVP"><SettingsPage /></FutureFeature></Guard>} />
-          <Route path="academic-periods" element={<Guard role="admin" permission="settings:manage"><FutureFeature milestone="Post-MVP"><AcademicPeriodsPage /></FutureFeature></Guard>} />
-          <Route path="integrations" element={<Guard role="admin" permission="settings:read"><FutureFeature milestone="M5"><IntegrationsPage /></FutureFeature></Guard>} />
-          <Route path="audit-logs" element={<Guard role="admin" permission="audit:read"><FutureFeature milestone="Post-MVP"><AdminAuditLogsPage /></FutureFeature></Guard>} />
-          <Route path="system-status" element={<Guard role="admin" permission="settings:read"><FutureFeature milestone="Post-MVP"><SystemStatusPage /></FutureFeature></Guard>} />
+          <Route path="dashboard" element={<AdminDashboardPage />} />
+          <Route path="events" element={<Guard role="admin" permission="event:read-all"><AdminEventsPage /></Guard>} />
+          <Route path="events/:id" element={<Guard role="admin" permission="event:read-all"><AdminEventDetailPage /></Guard>} />
+          <Route path="users" element={<Guard role="admin" permission="user:read"><AdminUsersPage /></Guard>} />
+          <Route path="integrations" element={<Guard role="admin" permission="integration:read"><AdminIntegrationsPage /></Guard>} />
+          <Route path="roles" element={<Navigate to="/admin/users" replace />} />
+          <Route path="settings" element={<Navigate to="/admin/dashboard" replace />} />
+          <Route path="academic-periods" element={<Navigate to="/admin/events" replace />} />
+          <Route path="audit-logs" element={<Navigate to="/admin/events" replace />} />
+          <Route path="system-status" element={<Navigate to="/admin/integrations" replace />} />
         </Route>
 
         <Route path="dashboard" element={<HomeRedirect />} />
-        <Route path="availability" element={<Navigate to="/lecturer/availability" replace />} />
-        <Route path="requests/new" element={<Navigate to="/coordinator/requests/new" replace />} />
-        <Route path="requests/:id" element={<Guard role="coordinator" permission="request:read-all"><FutureFeature milestone="M3–M4"><RequestDetailPage /></FutureFeature></Guard>} />
-        <Route path="requests/:id/results" element={<Guard role="coordinator" permission="request:resolve"><FutureFeature milestone="M3"><ResultsPage /></FutureFeature></Guard>} />
-        <Route path="requests/:id/relaxation" element={<Guard role="coordinator" permission="relaxation:apply"><FutureFeature milestone="M3"><RelaxationPage /></FutureFeature></Guard>} />
-        <Route path="requests/:id/approval" element={<Guard role="coordinator" permission="request:approve"><FutureFeature milestone="M4"><ApprovalPage /></FutureFeature></Guard>} />
+        <Route path="availability" element={<Navigate to="/lecturer/events/new" replace />} />
+        <Route path="coordinator/*" element={<Navigate to="/" replace />} />
+        <Route path="requests/*" element={<Navigate to="/" replace />} />
       </Route>
 
       <Route path="*" element={<NotFoundPage />} />

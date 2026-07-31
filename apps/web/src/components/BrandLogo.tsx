@@ -35,7 +35,7 @@ export function BrandLogo({ compact = false, inverse = false }: BrandLogoProps) 
           <span
             className={`block truncate text-sm font-black tracking-[0.07em] ${inverse ? "text-white" : "text-slate-950"}`}
           >
-            SIJADWAL-AI
+            SiTa
           </span>
           <span
             className={`block truncate text-[11px] font-medium ${inverse ? "text-white/70" : "text-slate-500"}`}

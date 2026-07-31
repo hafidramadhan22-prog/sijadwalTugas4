@@ -1,96 +1,195 @@
 import {
-  ArrowRight,
+  CalendarCheck2,
   CalendarDays,
   CalendarPlus,
-  Download,
+  Check,
+  Clock3,
+  Copy,
   Link2,
-  MessageSquareText,
-  RefreshCw,
-  UserCircle,
-  XCircle,
+  Mail,
+  MapPin,
+  Plus,
+  Send,
+  UserPlus,
+  Users,
+  X,
 } from "lucide-react";
 import { useEffect, useState } from "react";
-import { Link, useParams } from "react-router-dom";
-import { EmptyState, Toast } from "../../components/feedback";
-import { SlotProposalCard, StatCard } from "../../components/scheduling";
-import { Badge, Button, Card, ConfirmDialog, FormField, PageHeader } from "../../components/ui";
-import { isMockApi, NEGOTIATION_ROUND_LIMIT } from "../../config/product";
+import { Link, useNavigate, useParams } from "react-router-dom";
+import {
+  CalendarPreviewCard,
+  EventCard,
+  EventStatusBadge,
+  ResponseBadge,
+  formatEventDate,
+} from "../../components/events";
+import {
+  EmptyState,
+  ErrorState,
+  LoadingSkeleton,
+  Toast,
+} from "../../components/feedback";
+import {
+  Badge,
+  Button,
+  Card,
+  FormField,
+  PageHeader,
+  TextInput,
+} from "../../components/ui";
 import { useAuth } from "../../features/auth/AuthContext";
-import { mockInvitations } from "../../mocks/fixtures";
+import { mockUsers } from "../../mocks/fixtures";
+import { eventsService } from "../../services/events";
 import { telegramService } from "../../services/telegram";
-import type { TelegramAccountStatus } from "../../types/domain";
-import { formatDateTimeRange, jakartaGreeting } from "../../utils/date";
+import type {
+  AcademicEvent,
+  CalendarPreview,
+  EventCreateInput,
+  EventParticipant,
+  ManagedUser,
+  TelegramAccountStatus,
+} from "../../types/domain";
 
-export function LecturerDashboardPage() {
+function calendarPreview(event: AcademicEvent): CalendarPreview {
+  return {
+    title: event.title,
+    description: event.agenda,
+    date: event.date,
+    startTime: event.startTime,
+    endTime: event.endTime,
+    location: event.location,
+    participantNames: [
+      event.createdBy.name,
+      ...event.participants.map((participant) => participant.name),
+    ],
+  };
+}
+
+function useMyEvents() {
   const { user } = useAuth();
-  const [telegram, setTelegram] = useState<TelegramAccountStatus>({ status: "not_linked" });
+  const [events, setEvents] = useState<AcademicEvent[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  const reload = async () => {
+    if (!user) return;
+    setLoading(true);
+    setError(null);
+    try {
+      setEvents(await eventsService.listForUser(user));
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "Event belum dapat dimuat.");
+    } finally {
+      setLoading(false);
+    }
+  };
 
   useEffect(() => {
-    void telegramService.getStatus().then(setTelegram).catch(() => setTelegram({ status: "error" }));
-  }, []);
+    void reload();
+    // User hanya berubah ketika sesi diganti.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user?.id]);
+
+  return { user, events, loading, error, reload };
+}
+
+export function LecturerDashboardPage() {
+  const { user, events, loading, error, reload } = useMyEvents();
+  const created = events.filter((event) => event.createdBy.id === user?.id);
+  const invitations = events.filter((event) =>
+    event.participants.some(
+      (participant) =>
+        participant.email === user?.email && participant.response === "pending",
+    ),
+  );
+  const confirmed = events.filter((event) => event.status === "confirmed");
 
   return (
     <div className="space-y-7">
       <PageHeader
-        eyebrow="Ruang kerja dosen · M1"
-        title={`${jakartaGreeting()}, ${user?.name ?? "Bapak/Ibu Dosen"}`}
-        description="Tautkan Telegram sekali saja dan lengkapi waktu kosong Anda. Semua perubahan tetap membutuhkan konfirmasi sebelum disimpan."
-        actions={<Link to="/lecturer/availability"><Button><CalendarPlus size={17} aria-hidden="true" /> Isi Ketersediaan</Button></Link>}
+        eyebrow="Ruang kerja dosen"
+        title={`Selamat datang, ${user?.name ?? "Dosen"}`}
+        description="Buat event, tambahkan peserta, lalu pantau responsnya dalam satu alur sederhana."
+        actions={
+          <Link to="/lecturer/events/new">
+            <Button><CalendarPlus size={17} aria-hidden="true" /> Buat Event</Button>
+          </Link>
+        }
       />
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard label="Fase aktif" value="M1" detail="Input layer & identitas" tone="green" />
-        <StatCard label="Telegram" value={telegram.status === "linked" ? "Aktif" : "Belum"} detail={telegram.status === "linked" ? `@${telegram.telegramUsername}` : "Tautkan dari bot"} tone="amber" />
-        <StatCard label="Zona waktu" value="WIB" detail="Asia/Jakarta" tone="blue" />
-        <StatCard label="Kalender OAuth" value="M5" detail="Belum diaktifkan" tone="slate" />
+
+      <div className="grid gap-4 sm:grid-cols-3">
+        {[
+          ["Event dibuat", created.length, CalendarPlus],
+          ["Undangan baru", invitations.length, Mail],
+          ["Sudah diterima", confirmed.length, CalendarCheck2],
+        ].map(([label, value, Icon]) => {
+          const Visual = Icon as typeof CalendarPlus;
+          return (
+            <Card key={String(label)}>
+              <span className="grid h-10 w-10 place-items-center rounded-xl bg-primary-soft text-primary">
+                <Visual size={18} aria-hidden="true" />
+              </span>
+              <p className="mt-5 text-3xl font-black text-slate-950">{String(value)}</p>
+              <p className="mt-1 text-sm font-semibold text-slate-500">{String(label)}</p>
+            </Card>
+          );
+        })}
       </div>
 
-      <div className="grid gap-6 xl:grid-cols-[1.35fr_0.65fr]">
-        <Card>
-          <p className="text-xs font-extrabold uppercase tracking-[0.13em] text-primary">Langkah utama</p>
-          <h2 className="mt-3 text-xl font-black text-slate-950">Tandai waktu kosong untuk pekan aktif</h2>
-          <p className="mt-3 max-w-2xl text-sm leading-6 text-slate-600">Kisi ketersediaan mendukung klik, seret, touch, dan keyboard. Slot sibuk tetap terlihat dan hanya dapat dioverride dengan persetujuan eksplisit.</p>
-          <Link to="/lecturer/availability" className="button-primary mt-6 inline-flex">Buka form ketersediaan <ArrowRight size={16} /></Link>
-        </Card>
-
-        <div className="space-y-6">
-          <Card className="border-red-100 bg-red-50/40">
-            <span className="grid h-10 w-10 place-items-center rounded-xl bg-primary-soft text-primary"><Link2 size={19} aria-hidden="true" /></span>
-            <h2 className="mt-4 font-extrabold text-slate-950">{telegram.status === "linked" ? "Telegram sudah tertaut" : "Telegram belum tertaut"}</h2>
-            <p className="mt-2 text-sm leading-6 text-slate-600">{telegram.status === "linked" ? `Pesan dari @${telegram.telegramUsername} dapat diteruskan melalui layanan penjadwalan.` : "Buka tautan sekali pakai dari bot untuk memverifikasi identitas kampus."}</p>
-            <Link to="/lecturer/profile" className="mt-4 inline-flex items-center gap-2 text-sm font-bold text-primary">Kelola tautan <ArrowRight size={15} /></Link>
-          </Card>
-          <Card>
-            <div className="flex items-center justify-between"><div><p className="text-xs font-bold uppercase text-slate-500">Integrasi kalender</p><p className="mt-2 font-extrabold text-slate-950">Microsoft utama · Google sekunder</p></div><Badge tone="warning">M5</Badge></div>
-            <p className="mt-3 text-xs leading-5 text-slate-500">Belum terhubung. Izin kalender akan diminta terpisah ketika fitur M5 aktif.</p>
-          </Card>
+      <section>
+        <div className="mb-4 flex items-center justify-between gap-4">
+          <div>
+            <h2 className="text-xl font-black text-slate-950">Event terdekat</h2>
+            <p className="mt-1 text-sm text-slate-500">Semua aktivitas yang Anda buat atau terima.</p>
+          </div>
+          <Link to="/lecturer/events" className="text-sm font-bold text-primary">Lihat semua</Link>
         </div>
-      </div>
+        {loading ? (
+          <LoadingSkeleton rows={3} />
+        ) : error ? (
+          <ErrorState message={error} onRetry={() => void reload()} />
+        ) : events.length === 0 ? (
+          <EmptyState title="Belum ada event" description="Buat event pertama dan tambahkan peserta yang ingin Anda undang." />
+        ) : (
+          <div className="grid gap-4 lg:grid-cols-2">
+            {events.slice(0, 4).map((event) => (
+              <EventCard key={event.id} event={event} to={`/lecturer/events/${event.id}`} />
+            ))}
+          </div>
+        )}
+      </section>
     </div>
   );
 }
 
-export function InvitationsPage() {
-  const [filter, setFilter] = useState<"all" | "needs_response" | "confirmed">("all");
-  const visible = mockInvitations.filter((invitation) => filter === "all" || invitation.status === filter);
+export function LecturerEventsPage() {
+  const { user, events, loading, error, reload } = useMyEvents();
+  const created = events.filter((event) => event.createdBy.id === user?.id);
+
   return (
     <div className="space-y-7">
-      <PageHeader eyebrow="Proposal jadwal" title="Undangan" description="Respons hanya berlaku untuk kehadiran dan preferensi milik Anda sendiri." />
-      <div className="flex flex-wrap gap-2" role="group" aria-label="Filter undangan">
-        {(["all", "needs_response", "confirmed"] as const).map((value) => (
-          <Button key={value} variant={filter === value ? "primary" : "secondary"} onClick={() => setFilter(value)}>{value === "all" ? "Semua" : value === "needs_response" ? "Perlu respons" : "Terkonfirmasi"}</Button>
-        ))}
-      </div>
-      {visible.length === 0 ? (
-        <EmptyState title="Tidak ada undangan" description="Tidak ada undangan pada filter ini. Proposal baru akan muncul ketika solver dan pemohon mengirimkannya." />
+      <PageHeader
+        eyebrow="Event saya"
+        title="Event yang Anda buat"
+        description="Buat, bagikan, dan lihat respons peserta tanpa alur yang rumit."
+        actions={
+          <Link to="/lecturer/events/new"><Button><Plus size={17} /> Event Baru</Button></Link>
+        }
+      />
+      {loading ? (
+        <LoadingSkeleton rows={4} />
+      ) : error ? (
+        <ErrorState message={error} onRetry={() => void reload()} />
+      ) : created.length === 0 ? (
+        <EmptyState
+          title="Belum ada event"
+          description="Mulai dengan nama, agenda, waktu, dan peserta."
+          action={<Link to="/lecturer/events/new"><Button>Buat Event</Button></Link>}
+        />
       ) : (
         <div className="grid gap-4 lg:grid-cols-2">
-          {visible.map((invitation) => (
-            <Card key={invitation.id}>
-              <div className="flex items-start justify-between gap-3"><Badge tone={invitation.status === "needs_response" ? "warning" : "success"}>{invitation.status === "needs_response" ? "Perlu respons" : "Terkonfirmasi"}</Badge><span className="text-xs text-slate-500">Batas {formatDateTimeRange(invitation.deadline, invitation.deadline).replace(/–.* WIB$/, " WIB")}</span></div>
-              <h2 className="mt-4 font-extrabold text-slate-950">{invitation.title}</h2>
-              <p className="mt-2 text-sm text-slate-500">Pemohon: {invitation.requester} · {invitation.proposals.length} proposal</p>
-              <Link to={`/lecturer/invitations/${invitation.id}`} className="mt-5 inline-flex items-center gap-2 text-sm font-bold text-primary">Lihat detail <ArrowRight size={16} /></Link>
-            </Card>
+          {created.map((event) => (
+            <EventCard key={event.id} event={event} to={`/lecturer/events/${event.id}`} />
           ))}
         </div>
       )}
@@ -98,85 +197,347 @@ export function InvitationsPage() {
   );
 }
 
-export function InvitationDetailPage() {
-  const { id } = useParams();
-  const invitation = mockInvitations.find((item) => item.id === id) ?? mockInvitations[0];
-  const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [confirmOpen, setConfirmOpen] = useState(false);
-  const [declineReason, setDeclineReason] = useState("");
-  const [preference, setPreference] = useState("");
-  const [message, setMessage] = useState<string | null>(null);
+interface EventFormState {
+  title: string;
+  agenda: string;
+  date: string;
+  startTime: string;
+  endTime: string;
+  location: string;
+}
+
+const initialEventForm: EventFormState = {
+  title: "",
+  agenda: "",
+  date: "2026-08-05",
+  startTime: "09:00",
+  endTime: "10:00",
+  location: "",
+};
+
+export function NewLecturerEventPage() {
+  const { user } = useAuth();
+  const navigate = useNavigate();
+  const [form, setForm] = useState(initialEventForm);
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [guestName, setGuestName] = useState("");
+  const [guestEmail, setGuestEmail] = useState("");
+  const [guests, setGuests] = useState<Array<{ name: string; email: string }>>([]);
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [submitting, setSubmitting] = useState(false);
+
+  const directory = mockUsers.filter(
+    (item): item is ManagedUser => item.role === "lecturer" && item.id !== user?.id,
+  );
+  const participantCount = selectedIds.length + guests.length;
+
+  const toggleLecturer = (id: string) => {
+    setSelectedIds((current) =>
+      current.includes(id) ? current.filter((item) => item !== id) : [...current, id],
+    );
+  };
+
+  const addGuest = () => {
+    const email = guestEmail.trim().toLowerCase();
+    const name = guestName.trim();
+    if (!name || !/^\S+@\S+\.\S+$/.test(email)) {
+      setErrors((current) => ({ ...current, guest: "Isi nama dan email peserta yang valid." }));
+      return;
+    }
+    if (guests.some((item) => item.email === email)) {
+      setErrors((current) => ({ ...current, guest: "Email peserta sudah ditambahkan." }));
+      return;
+    }
+    setGuests((current) => [...current, { name, email }]);
+    setGuestName("");
+    setGuestEmail("");
+    setErrors((current) => ({ ...current, guest: "" }));
+  };
+
+  const validate = () => {
+    const next: Record<string, string> = {};
+    if (!form.title.trim()) next.title = "Nama event wajib diisi.";
+    if (!form.agenda.trim()) next.agenda = "Agenda membantu peserta memahami tujuan event.";
+    if (!form.date) next.date = "Tanggal wajib dipilih.";
+    if (!form.startTime || !form.endTime || form.endTime <= form.startTime) {
+      next.time = "Jam selesai harus lebih akhir dari jam mulai.";
+    }
+    if (!form.location.trim()) next.location = "Lokasi atau media pertemuan wajib diisi.";
+    if (participantCount === 0) next.participants = "Tambahkan minimal satu peserta.";
+    setErrors(next);
+    return Object.keys(next).length === 0;
+  };
+
+  const submit = async () => {
+    if (!user || !validate()) return;
+    setSubmitting(true);
+    const selected = directory
+      .filter((item) => selectedIds.includes(item.id))
+      .map((item) => ({ name: item.name, email: item.email }));
+    const input: EventCreateInput = {
+      ...form,
+      title: form.title.trim(),
+      agenda: form.agenda.trim(),
+      location: form.location.trim(),
+      participants: [...selected, ...guests],
+    };
+    try {
+      const event = await eventsService.create(input, user);
+      navigate(`/lecturer/events/${event.id}`, { replace: true });
+    } finally {
+      setSubmitting(false);
+    }
+  };
 
   return (
     <div className="space-y-7">
-      <PageHeader eyebrow="Undangan detail" title={invitation.title} description={`Diajukan oleh ${invitation.requester}. Pilih opsi, tolak dengan alasan, atau kirim preferensi untuk re-solve.`} />
-      <Card>
-        <div className="grid gap-5 sm:grid-cols-3">
-          <div><p className="text-xs font-bold uppercase text-slate-500">Batas respons</p><p className="mt-2 text-sm font-bold text-slate-900">{formatDateTimeRange(invitation.deadline, invitation.deadline).replace(/–.* WIB$/, " WIB")}</p></div>
-          <div><p className="text-xs font-bold uppercase text-slate-500">Status peserta lain</p><p className="mt-2"><Badge tone={invitation.otherParticipantStatus === "confirmed" ? "success" : "warning"}>{invitation.otherParticipantStatus === "confirmed" ? "Sudah konfirmasi" : "Menunggu"}</Badge></p></div>
-          <div><p className="text-xs font-bold uppercase text-slate-500">Ronde negosiasi</p><p className="mt-2 text-sm font-bold text-slate-900">1 / {NEGOTIATION_ROUND_LIMIT} <Badge tone="success">Locked</Badge></p></div>
-        </div>
-      </Card>
-
-      <div className="space-y-5">
-        {invitation.proposals.map((proposal) => (
-          <SlotProposalCard key={proposal.id} proposal={proposal} selectLabel="Terima opsi ini" onSelect={() => { setSelectedId(proposal.id); setConfirmOpen(true); }} />
-        ))}
-      </div>
-
-      <div className="grid gap-6 lg:grid-cols-2">
-        <Card>
-          <div className="flex items-center gap-3"><MessageSquareText className="text-primary" size={20} /><h2 className="font-extrabold text-slate-950">Ajukan preferensi lain</h2></div>
-          <p className="mt-2 text-sm leading-6 text-slate-600">Preferensi akan dikirim sebagai constraint tambahan ke API untuk re-solve. Frontend tidak mencari slot.</p>
-          <FormField label="Preferensi tambahan">
-            <textarea className="input mt-4 min-h-24" value={preference} onChange={(event) => setPreference(event.target.value)} placeholder="Contoh: Kamis depan pukul 08.00–11.00 saya tersedia." />
-          </FormField>
-          <Button className="mt-4" disabled={!preference.trim()} onClick={() => { setMessage("Preferensi tersimpan pada mock. Endpoint re-solve production belum terhubung."); setPreference(""); }}><RefreshCw size={16} /> Minta pencarian ulang</Button>
-        </Card>
-        <Card>
-          <div className="flex items-center gap-3"><XCircle className="text-red-700" size={20} /><h2 className="font-extrabold text-slate-950">Tolak undangan</h2></div>
-          <FormField label="Alasan penolakan" required>
-            <textarea className="input mt-4 min-h-24" value={declineReason} onChange={(event) => setDeclineReason(event.target.value)} placeholder="Berikan alasan agar pemohon dapat menyesuaikan request." />
-          </FormField>
-          <Button variant="danger" className="mt-4" disabled={!declineReason.trim()} onClick={() => { setMessage("Penolakan dicatat pada mock untuk akun Anda. Belum ada data production yang diubah."); setDeclineReason(""); }}>Tolak dengan alasan</Button>
-        </Card>
-      </div>
-      {message && <Toast tone="info">{message}</Toast>}
-      <ConfirmDialog
-        open={confirmOpen}
-        title="Konfirmasi pilihan jadwal"
-        description="Anda hanya mengonfirmasi kehadiran milik sendiri. Booking belum terjadi sampai seluruh gate yang diwajibkan terpenuhi."
-        confirmLabel="Ya, terima opsi"
-        onClose={() => setConfirmOpen(false)}
-        onConfirm={() => { setConfirmOpen(false); setMessage(`Opsi ${selectedId ?? ""} dikonfirmasi pada mock. Menunggu gate peserta lain.`); }}
+      <PageHeader
+        eyebrow="Buat event"
+        title="Satu form, langsung bagikan"
+        description="Seperti pola sederhana crab.fit: tentukan event, pilih waktu, lalu tambahkan orang yang perlu hadir."
+        actions={<Badge tone="warning">Demo frontend</Badge>}
       />
+
+      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_360px]">
+        <Card className="space-y-6">
+          <FormField label="Nama event" required error={errors.title}>
+            <TextInput value={form.title} onChange={(event) => setForm({ ...form, title: event.target.value })} placeholder="Contoh: Review progres SiTa" />
+          </FormField>
+          <FormField label="Agenda" required hint="Akan tampil pada deskripsi kalender" error={errors.agenda}>
+            <textarea className="input min-h-28 resize-y" value={form.agenda} onChange={(event) => setForm({ ...form, agenda: event.target.value })} placeholder="Tuliskan tujuan dan hal yang akan dibahas." />
+          </FormField>
+          <div className="grid gap-4 sm:grid-cols-3">
+            <FormField label="Tanggal" required error={errors.date}>
+              <TextInput type="date" value={form.date} onChange={(event) => setForm({ ...form, date: event.target.value })} />
+            </FormField>
+            <FormField label="Mulai" required error={errors.time}>
+              <TextInput type="time" value={form.startTime} onChange={(event) => setForm({ ...form, startTime: event.target.value })} />
+            </FormField>
+            <FormField label="Selesai" required>
+              <TextInput type="time" value={form.endTime} onChange={(event) => setForm({ ...form, endTime: event.target.value })} />
+            </FormField>
+          </div>
+          <FormField label="Lokasi atau media" required error={errors.location}>
+            <TextInput value={form.location} onChange={(event) => setForm({ ...form, location: event.target.value })} placeholder="Ruang rapat atau link pertemuan" />
+          </FormField>
+
+          <fieldset>
+            <legend className="text-sm font-bold text-slate-800">Tambahkan peserta <span className="text-primary">*</span></legend>
+            <p className="mt-1 text-xs text-slate-500">Pilih dosen dari daftar atau tambahkan email secara manual.</p>
+            <div className="mt-4 grid gap-2 sm:grid-cols-2">
+              {directory.map((item) => {
+                const selected = selectedIds.includes(item.id);
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => toggleLecturer(item.id)}
+                    className={`flex items-center gap-3 rounded-xl border p-3 text-left transition ${selected ? "border-primary bg-primary-soft" : "border-slate-200 hover:border-red-200"}`}
+                  >
+                    <span className={`grid h-9 w-9 place-items-center rounded-lg text-xs font-black ${selected ? "bg-primary text-white" : "bg-slate-100 text-slate-600"}`}>
+                      {selected ? <Check size={16} /> : item.lecturerCode}
+                    </span>
+                    <span className="min-w-0">
+                      <strong className="block truncate text-sm text-slate-900">{item.name}</strong>
+                      <span className="block truncate text-xs text-slate-500">{item.email}</span>
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+            <div className="mt-4 grid gap-2 sm:grid-cols-[1fr_1.2fr_auto]">
+              <TextInput aria-label="Nama peserta tambahan" value={guestName} onChange={(event) => setGuestName(event.target.value)} placeholder="Nama peserta" />
+              <TextInput aria-label="Email peserta tambahan" type="email" value={guestEmail} onChange={(event) => setGuestEmail(event.target.value)} placeholder="email@telkomuniversity.ac.id" />
+              <Button type="button" variant="secondary" onClick={addGuest}><UserPlus size={16} /> Tambah</Button>
+            </div>
+            {(errors.participants || errors.guest) && <p className="mt-2 text-xs font-semibold text-red-700" role="alert">{errors.participants || errors.guest}</p>}
+            {guests.length > 0 && (
+              <div className="mt-3 flex flex-wrap gap-2">
+                {guests.map((guest) => (
+                  <span key={guest.email} className="inline-flex items-center gap-2 rounded-full bg-slate-100 px-3 py-1.5 text-xs font-bold text-slate-700">
+                    {guest.name}
+                    <button type="button" aria-label={`Hapus ${guest.name}`} onClick={() => setGuests((current) => current.filter((item) => item.email !== guest.email))}><X size={13} /></button>
+                  </span>
+                ))}
+              </div>
+            )}
+          </fieldset>
+
+          <div className="flex flex-col-reverse gap-3 border-t border-slate-200 pt-6 sm:flex-row sm:justify-end">
+            <Link to="/lecturer/events"><Button variant="secondary">Batal</Button></Link>
+            <Button disabled={submitting} onClick={() => void submit()}>
+              <Send size={17} /> {submitting ? "Membuat event…" : `Buat & Undang ${participantCount} Peserta`}
+            </Button>
+          </div>
+        </Card>
+
+        <aside className="space-y-4">
+          <Card>
+            <p className="text-xs font-extrabold uppercase tracking-[0.12em] text-primary">Alur sederhana</p>
+            <ol className="mt-4 space-y-4 text-sm text-slate-600">
+              {["Isi event dan agenda", "Tambahkan peserta", "Peserta menerima atau menolak", "Event siap ditambahkan ke kalender"].map((item, index) => (
+                <li key={item} className="flex gap-3">
+                  <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-slate-950 text-xs font-black text-white">{index + 1}</span>
+                  <span className="pt-1">{item}</span>
+                </li>
+              ))}
+            </ol>
+          </Card>
+          <Toast tone="info">Data demo tersimpan pada browser ini. Tidak ada undangan, Telegram, atau kalender yang benar-benar dikirim.</Toast>
+        </aside>
+      </div>
     </div>
   );
 }
 
-export function LecturerSchedulePage() {
-  const [filter, setFilter] = useState("all");
-  const schedules = [
-    { id: "s1", title: "Rapat Prodi", type: "structural", status: "confirmed", start: "2026-07-20T13:00:00+07:00", end: "2026-07-20T15:00:00+07:00", location: "Ruang Rapat Lt. 2" },
-    { id: "s2", title: "Meeting Persiapan Akreditasi", type: "meeting", status: "tentative", start: "2026-07-21T09:00:00+07:00", end: "2026-07-21T10:00:00+07:00", location: "Microsoft Teams" },
-    { id: "s3", title: "Sidang TA Rizky Pratama", type: "defense", status: "confirmed", start: "2026-07-23T10:00:00+07:00", end: "2026-07-23T12:00:00+07:00", location: "Ruang C201" },
-  ];
-  const visible = schedules.filter((item) => filter === "all" || item.type === filter);
+export function LecturerEventDetailPage() {
+  const { id } = useParams();
+  const { user } = useAuth();
+  const [event, setEvent] = useState<AcademicEvent | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  useEffect(() => {
+    void eventsService
+      .get(id ?? "")
+      .then(setEvent)
+      .catch((caught) => setError(caught instanceof Error ? caught.message : "Event belum dapat dimuat."))
+      .finally(() => setLoading(false));
+  }, [id]);
+
+  const copyLink = async () => {
+    const link = `${window.location.origin}/lecturer/events/${event?.id ?? ""}`;
+    try {
+      await navigator.clipboard.writeText(link);
+      setNotice("Tautan demo berhasil disalin.");
+    } catch {
+      setNotice(`Tautan demo: ${link}`);
+    }
+  };
+
+  const simulateAccept = async (participant: EventParticipant) => {
+    if (!event) return;
+    setEvent(await eventsService.simulateParticipantAccept(event.id, participant.id));
+    setNotice(`${participant.name} menerima undangan dalam simulasi demo.`);
+  };
+
+  if (loading) return <LoadingSkeleton rows={4} />;
+  if (error || !event) return <ErrorState message={error ?? "Event tidak ditemukan."} />;
+
+  const isCreator = event.createdBy.id === user?.id;
+
   return (
     <div className="space-y-7">
-      <PageHeader eyebrow="Agenda pribadi" title="Jadwal saya" description="Agenda fixture terkonfirmasi dan tentative untuk akun Anda. Unduhan ICS memerlukan endpoint backend." />
-      <div className="flex flex-wrap gap-2">
-        {[ ["all", "Semua"], ["structural", "Struktural"], ["meeting", "Meeting"], ["defense", "Sidang"] ].map(([value, label]) => <Button key={value} variant={filter === value ? "primary" : "secondary"} onClick={() => setFilter(value)}>{label}</Button>)}
+      <PageHeader
+        eyebrow={isCreator ? "Event yang Anda buat" : "Undangan event"}
+        title={event.title}
+        description={event.agenda}
+        actions={<EventStatusBadge status={event.status} />}
+      />
+      {notice && <Toast>{notice}</Toast>}
+
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_380px]">
+        <Card>
+          <div className="grid gap-5 sm:grid-cols-2">
+            <div><p className="text-xs font-bold uppercase text-slate-400">Tanggal</p><p className="mt-1 font-bold text-slate-900">{formatEventDate(event.date)}</p></div>
+            <div><p className="text-xs font-bold uppercase text-slate-400">Waktu</p><p className="mt-1 font-bold text-slate-900">{event.startTime}–{event.endTime} WIB</p></div>
+            <div><p className="text-xs font-bold uppercase text-slate-400">Lokasi</p><p className="mt-1 font-bold text-slate-900">{event.location}</p></div>
+            <div><p className="text-xs font-bold uppercase text-slate-400">Dibuat oleh</p><p className="mt-1 font-bold text-slate-900">{event.createdBy.name}</p></div>
+          </div>
+          <div className="mt-6 border-t border-slate-200 pt-6">
+            <p className="text-xs font-bold uppercase text-slate-400">Agenda</p>
+            <p className="mt-2 whitespace-pre-line text-sm leading-7 text-slate-700">{event.agenda}</p>
+          </div>
+          {isCreator && (
+            <div className="mt-6 flex flex-wrap gap-3 border-t border-slate-200 pt-6">
+              <Button onClick={() => void copyLink()}><Copy size={16} /> Salin Tautan Undangan</Button>
+              <Link to="/lecturer/events"><Button variant="secondary">Kembali</Button></Link>
+            </div>
+          )}
+        </Card>
+
+        <Card>
+          <div className="flex items-center justify-between gap-3">
+            <div>
+              <h2 className="font-black text-slate-950">Peserta</h2>
+              <p className="mt-1 text-xs text-slate-500">{event.participants.length} orang diundang</p>
+            </div>
+            <Users size={21} className="text-primary" />
+          </div>
+          <ul className="mt-5 space-y-3">
+            {event.participants.map((participant) => (
+              <li key={participant.id} className="rounded-xl border border-slate-200 p-3">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0"><p className="truncate text-sm font-bold text-slate-900">{participant.name}</p><p className="truncate text-xs text-slate-500">{participant.email}</p></div>
+                  <ResponseBadge response={participant.response} />
+                </div>
+                {isCreator && participant.response === "pending" && (
+                  <button type="button" className="mt-3 text-xs font-bold text-primary underline" onClick={() => void simulateAccept(participant)}>
+                    Simulasikan peserta menerima
+                  </button>
+                )}
+              </li>
+            ))}
+          </ul>
+        </Card>
       </div>
-      {visible.length === 0 ? <EmptyState title="Belum ada jadwal" description="Jadwal yang telah melewati gate konfirmasi akan muncul di sini." /> : (
-        <div className="space-y-3">
-          {visible.map((item) => (
-            <Card key={item.id} className="flex flex-col gap-4 sm:flex-row sm:items-center">
-              <span className="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-primary-soft text-primary"><CalendarDays size={20} /></span>
-              <div className="min-w-0 flex-1"><div className="flex flex-wrap items-center gap-2"><h2 className="font-extrabold text-slate-950">{item.title}</h2><Badge tone={item.status === "confirmed" ? "success" : "warning"}>{item.status === "confirmed" ? "Confirmed" : "Tentative"}</Badge></div><p className="mt-1 text-sm text-slate-600">{formatDateTimeRange(item.start, item.end)} · {item.location}</p></div>
-              <Button variant="secondary" disabled title="Endpoint ICS belum tersedia"><Download size={16} /> ICS</Button>
-            </Card>
-          ))}
+
+      {event.status === "confirmed" && <CalendarPreviewCard preview={calendarPreview(event)} />}
+    </div>
+  );
+}
+
+export function LecturerInvitationsPage() {
+  const { user, events, loading, error, reload } = useMyEvents();
+  const [notice, setNotice] = useState<string | null>(null);
+  const invitations = events.filter(
+    (event) =>
+      event.createdBy.id !== user?.id &&
+      event.participants.some((participant) => participant.email === user?.email),
+  );
+
+  const respond = async (event: AcademicEvent, accepted: boolean) => {
+    if (!user) return;
+    await eventsService.respond(event.id, user.email, accepted ? "accepted" : "declined");
+    setNotice(accepted ? "Undangan diterima. Preview kalender sekarang tersedia." : "Respons tidak bisa hadir sudah disimpan pada demo.");
+    await reload();
+  };
+
+  return (
+    <div className="space-y-7">
+      <PageHeader eyebrow="Undangan" title="Event yang mengundang Anda" description="Baca agenda, pilih respons, lalu lihat bentuk event yang nantinya dikirim ke kalender." />
+      {notice && <Toast>{notice}</Toast>}
+      {loading ? <LoadingSkeleton rows={3} /> : error ? <ErrorState message={error} /> : invitations.length === 0 ? (
+        <EmptyState title="Belum ada undangan" description="Undangan dari dosen lain akan tampil di sini." />
+      ) : (
+        <div className="space-y-5">
+          {invitations.map((event) => {
+            const response = event.participants.find((participant) => participant.email === user?.email)?.response ?? "pending";
+            return (
+              <Card key={event.id}>
+                <div className="flex flex-wrap items-start justify-between gap-4">
+                  <div>
+                    <p className="text-xs font-extrabold uppercase tracking-[0.12em] text-primary">Dari {event.createdBy.name}</p>
+                    <h2 className="mt-2 text-xl font-black text-slate-950">{event.title}</h2>
+                    <p className="mt-2 max-w-3xl text-sm leading-6 text-slate-600">{event.agenda}</p>
+                  </div>
+                  <ResponseBadge response={response} />
+                </div>
+                <div className="mt-5 flex flex-wrap gap-x-5 gap-y-2 text-xs font-semibold text-slate-500">
+                  <span className="inline-flex items-center gap-1.5"><Clock3 size={14} /> {formatEventDate(event.date)}, {event.startTime}–{event.endTime}</span>
+                  <span className="inline-flex items-center gap-1.5"><MapPin size={14} /> {event.location}</span>
+                </div>
+                {response === "pending" && (
+                  <div className="mt-5 flex flex-wrap gap-3 border-t border-slate-200 pt-5">
+                    <Button onClick={() => void respond(event, true)}><Check size={17} /> Terima</Button>
+                    <Button variant="secondary" onClick={() => void respond(event, false)}><X size={17} /> Tidak Bisa</Button>
+                  </div>
+                )}
+                {response === "accepted" && <div className="mt-5"><CalendarPreviewCard preview={calendarPreview(event)} /></div>}
+              </Card>
+            );
+          })}
         </div>
       )}
     </div>
@@ -185,43 +546,70 @@ export function LecturerSchedulePage() {
 
 export function LecturerProfilePage() {
   const { user } = useAuth();
-  const [notice, setNotice] = useState<string | null>(null);
   const [telegram, setTelegram] = useState<TelegramAccountStatus>({ status: "not_linked" });
-  const [revokeOpen, setRevokeOpen] = useState(false);
+  const [calendarNotice, setCalendarNotice] = useState<string | null>(null);
 
   useEffect(() => {
-    void telegramService.getStatus().then(setTelegram).catch(() => setTelegram({ status: "error" }));
+    void telegramService.getStatus().then(setTelegram);
   }, []);
-
-  const revoke = async () => {
-    setRevokeOpen(false);
-    try {
-      setTelegram(await telegramService.revoke());
-      setNotice("Tautan Telegram telah dicabut. Gunakan tautan baru dari bot untuk menautkan ulang.");
-    } catch (caught) {
-      setNotice(caught instanceof Error ? caught.message : "Tautan belum dapat dicabut.");
-    }
-  };
 
   return (
     <div className="space-y-7">
-      <PageHeader eyebrow="Akun dosen · M1" title="Profil & tautan" description="Identitas berasal dari sesi aktif. Telegram ditautkan satu kali melalui token yang singkat dan sekali pakai." />
-      <div className="grid gap-6 lg:grid-cols-[0.7fr_1.3fr]">
-        <Card className="text-center"><span className="mx-auto grid h-20 w-20 place-items-center rounded-3xl bg-primary-soft text-2xl font-black text-primary"><UserCircle size={36} /></span><h2 className="mt-4 text-lg font-extrabold text-slate-950">{user?.name}</h2><p className="mt-1 text-sm text-slate-500">{user?.email}</p><div className="mt-3"><Badge tone={isMockApi ? "warning" : "success"}>{isMockApi ? "Mode demo" : "Identitas terverifikasi"}</Badge></div></Card>
-        <div className="space-y-6">
-          <Card><h2 className="font-extrabold text-slate-950">Informasi akademik</h2><dl className="mt-5 grid gap-4 sm:grid-cols-2"><div><dt className="text-xs font-bold uppercase text-slate-500">Fakultas</dt><dd className="mt-1 text-sm font-semibold">{user?.faculty}</dd></div><div><dt className="text-xs font-bold uppercase text-slate-500">Program studi</dt><dd className="mt-1 text-sm font-semibold">{user?.studyProgram}</dd></div></dl></Card>
-          <Card>
-            <div className="flex flex-wrap items-center justify-between gap-3"><div className="flex items-center gap-3"><Link2 size={20} className="text-primary" /><div><h2 className="font-extrabold text-slate-950">Telegram</h2><p className="text-xs text-slate-500">Penautan akun satu kali</p></div></div><Badge tone={telegram.status === "linked" ? "success" : telegram.status === "error" ? "error" : "warning"}>{telegram.status === "linked" ? "Tertaut" : telegram.status === "error" ? "Perlu perhatian" : "Belum tertaut"}</Badge></div>
-            <p className="mt-4 text-sm leading-6 text-slate-600">{telegram.status === "linked" ? `Akun @${telegram.telegramUsername} tertaut. Chat hanya menjadi jalur input; setiap write tetap menunggu konfirmasi.` : "Kirim pesan ke bot lalu buka tautan sekali pakai untuk menghubungkan identitas Telegram dengan akun kampus."}</p>
-            <div className="mt-4 flex flex-wrap gap-2">
-              {telegram.status === "linked" ? <Button variant="danger" onClick={() => setRevokeOpen(true)}>Cabut tautan</Button> : isMockApi ? <Link to="/link/telegram?token=demo-link-valid" className="button-secondary">Buka tautan demo</Link> : <Badge tone="info">Gunakan tautan dari bot</Badge>}
+      <PageHeader eyebrow="Profil" title={user?.name ?? "Dosen"} description="Identitas demo serta koneksi Telegram dan kalender SiTa." />
+      {calendarNotice && <Toast tone="info">{calendarNotice}</Toast>}
+      <div className="grid gap-5 lg:grid-cols-2">
+        <Card>
+          <h2 className="font-black text-slate-950">Identitas</h2>
+          <dl className="mt-5 space-y-4 text-sm">
+            <div><dt className="text-xs font-bold uppercase text-slate-400">Email</dt><dd className="mt-1 font-semibold text-slate-800">{user?.email}</dd></div>
+            <div><dt className="text-xs font-bold uppercase text-slate-400">Fakultas</dt><dd className="mt-1 font-semibold text-slate-800">{user?.faculty}</dd></div>
+          </dl>
+        </Card>
+        <Card>
+          <div className="flex items-start gap-4">
+            <span className="grid h-11 w-11 place-items-center rounded-xl bg-blue-50 text-blue-700"><Send size={19} /></span>
+            <div><h2 className="font-black text-slate-950">Bot Telegram SiTa</h2><p className="mt-1 text-sm text-slate-600">Satu bot untuk undangan, respons, dan pengingat event.</p></div>
+          </div>
+          <div className="mt-5 flex items-center justify-between rounded-xl border border-slate-200 p-4">
+            <div><p className="text-sm font-bold text-slate-900">Status koneksi</p><p className="mt-1 text-xs text-slate-500">{telegram.telegramUsername ? `@${telegram.telegramUsername}` : "Belum ditautkan"}</p></div>
+            <Badge tone={telegram.status === "linked" ? "success" : "warning"}>{telegram.status === "linked" ? "Terhubung" : "Demo"}</Badge>
+          </div>
+          <div className="mt-5 flex flex-wrap items-center gap-3">
+            <Link to="/link/telegram?token=demo-link-valid">
+              <Button><Link2 size={16} aria-hidden="true" /> {telegram.status === "linked" ? "Kelola Tautan" : "Tautkan Telegram"}</Button>
+            </Link>
+            <span className="text-xs leading-5 text-slate-500">Alur penautan dapat dicoba pada mode demo.</span>
+          </div>
+        </Card>
+
+        <Card className="lg:col-span-2">
+          <div className="flex flex-col gap-5 lg:flex-row lg:items-start lg:justify-between">
+            <div className="flex items-start gap-4">
+              <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-primary-soft text-primary"><CalendarDays size={19} aria-hidden="true" /></span>
+              <div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <h2 className="font-black text-slate-950">Kalender Microsoft / Google</h2>
+                  <Badge tone="warning">Belum terhubung</Badge>
+                </div>
+                <p className="mt-2 max-w-3xl text-sm leading-6 text-slate-600">
+                  Setelah seluruh peserta menerima, judul, waktu, lokasi, peserta, dan deskripsi agenda akan disiapkan untuk kalender.
+                </p>
+              </div>
             </div>
-          </Card>
-          <Card><div className="flex items-center justify-between gap-3"><div className="flex items-center gap-3"><CalendarDays size={20} className="text-primary" /><div><h2 className="font-extrabold text-slate-950">Kalender Microsoft / Google</h2><p className="text-xs text-slate-500">Calendar OAuth · M5</p></div></div><Badge tone="warning">Belum aktif</Badge></div><p className="mt-4 text-sm leading-6 text-slate-600">Ketika aktif, sistem membaca status sibuk/kosong dan judul acara. Judul disimpan terenkripsi, tidak ditampilkan, dan hanya dipakai untuk klasifikasi. Memutus tautan menghapus data kalender tersinkron; fakta audit tetap ada.</p><Button variant="secondary" className="mt-4" onClick={() => setNotice("Integrasi kalender dijadwalkan pada M5 dan belum meminta izin apa pun pada M1.")}>Pelajari status</Button></Card>
-        </div>
+            <div className="flex shrink-0 flex-wrap gap-3">
+              <Button onClick={() => setCalendarNotice("Google Calendar belum dapat ditautkan pada demo frontend. Integrasi menunggu backend dan OAuth Google.")}>
+                <CalendarDays size={16} aria-hidden="true" /> Hubungkan Google Calendar
+              </Button>
+              <Button variant="secondary" onClick={() => setCalendarNotice("Microsoft Calendar belum dapat ditautkan pada demo frontend. Integrasi menunggu backend dan OAuth Microsoft.")}>
+                Hubungkan Microsoft Calendar
+              </Button>
+            </div>
+          </div>
+          <p className="mt-5 border-t border-slate-200 pt-4 text-xs leading-5 text-slate-500">
+            Tombol tetap ditampilkan untuk mendemonstrasikan alur. Tidak ada data kalender yang dibaca atau dikirim dari frontend ini.
+          </p>
+        </Card>
       </div>
-      {notice && <Toast tone="info">{notice}</Toast>}
-      <ConfirmDialog open={revokeOpen} title="Cabut tautan Telegram?" description="Bot tidak lagi dapat mengaitkan pesan baru dengan akun dosen ini. Riwayat audit penautan tetap tersimpan tanpa mengubah data jadwal." confirmLabel="Cabut tautan" tone="danger" onClose={() => setRevokeOpen(false)} onConfirm={() => void revoke()} />
     </div>
   );
 }

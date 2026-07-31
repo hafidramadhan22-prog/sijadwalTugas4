@@ -1,63 +1,35 @@
 import type {
-  SchedulingRequestStatus,
-  SchedulingRequestType,
+  AcademicEventStatus,
+  ParticipantResponse,
   UserRole,
 } from "../types/domain";
 
-export const APP_NAME = "SIJADWAL-AI";
+export const APP_NAME = "SiTa";
 export const DEFAULT_TIMEZONE = "Asia/Jakarta" as const;
-export const DEFAULT_SLOT_MINUTES = 30;
-export const DEFAULT_WORKDAY_START = "07:00";
-export const DEFAULT_WORKDAY_END = "18:00";
-
-export const NEGOTIATION_ROUND_LIMIT = 3;
-export const RELAXATION_ORDER_IS_LOCKED = true;
 
 export const roleLabels: Record<UserRole, string> = {
   lecturer: "Dosen",
-  coordinator: "Koordinator",
   admin: "Admin",
 };
 
-export const requestStatusLabels: Record<SchedulingRequestStatus, string> = {
-  pending: "Menunggu proses",
-  solving: "Sedang diproses",
-  proposed: "Proposal tersedia",
-  negotiating: "Negosiasi",
-  awaiting_approval: "Menunggu approval",
-  approved: "Disetujui",
-  booked: "Terjadwal",
-  infeasible: "Belum feasible",
-  cancelled: "Dibatalkan",
-  error: "Perlu perhatian",
+export const eventStatusLabels: Record<AcademicEventStatus, string> = {
+  collecting_responses: "Menunggu respons",
+  confirmed: "Diterima",
+  needs_attention: "Perlu ditinjau",
 };
 
-export const requestTypeLabels: Record<SchedulingRequestType, string> = {
-  rapat_struktural: "Rapat struktural",
-  meet_spesifik: "Meeting spesifik",
-  sidang_window: "Window sidang",
+export const participantResponseLabels: Record<ParticipantResponse, string> = {
+  pending: "Belum merespons",
+  accepted: "Diterima",
+  declined: "Tidak bisa hadir",
 };
-
-export const allRequestStatuses = Object.keys(
-  requestStatusLabels,
-) as SchedulingRequestStatus[];
 
 function enabled(value: string | undefined): boolean {
   return value?.toLowerCase() === "true";
 }
 
-// Test selalu memakai adapter deterministik. Di development/production, demo harus
-// diaktifkan eksplisit agar build tidak diam-diam mempercayai localStorage.
 export const isMockApi =
   import.meta.env.MODE === "test" || enabled(import.meta.env.VITE_USE_MOCK_API);
-
-export const showFutureWorkspaces =
-  import.meta.env.MODE === "test" ||
-  enabled(import.meta.env.VITE_ENABLE_FUTURE_WORKSPACES);
-
-export const supportsTimePreference = enabled(
-  import.meta.env.VITE_ENABLE_TIME_PREFERENCE,
-);
 
 export const apiBaseUrl =
   import.meta.env.VITE_API_BASE_URL ?? "http://localhost:8000";

@@ -1,78 +1,82 @@
-import { screen, waitFor } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { MOCK_SESSION_KEY } from "../services/auth";
 import { renderApp } from "./renderApp";
 
-describe("mock authentication dan RBAC", () => {
-  it("navbar login menuju setiap bagian dan menu seluler dapat dibuka", async () => {
-    const user = userEvent.setup();
+describe("autentikasi demo dan RBAC dua role", () => {
+  it("menampilkan alur sederhana dan hanya dua pilihan role", async () => {
     renderApp("/login");
 
-    await user.click(await screen.findByRole("link", { name: "Fitur" }));
-    expect(window.location.hash).toBe("#fitur");
-    await user.click(screen.getByRole("link", { name: "Keamanan" }));
-    expect(window.location.hash).toBe("#keamanan");
-    await user.click(screen.getByRole("link", { name: "Role Pengguna" }));
-    expect(window.location.hash).toBe("#role-pengguna");
-
-    await user.click(screen.getByRole("button", { name: "Buka menu" }));
-    expect(screen.getByRole("navigation", { name: "Navigasi seluler halaman login" })).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Tutup menu" }));
-    expect(screen.queryByRole("navigation", { name: "Navigasi seluler halaman login" })).not.toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "Ruang Kerja Dosen" })).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "Ruang Kerja Koordinator" })).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "Ruang Kerja Admin" })).toBeInTheDocument();
-    expect(screen.queryByText("Dosen 01")).not.toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: /Buat event.*Undang.*Selesai/i, level: 1 })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Cara Kerja" })).toHaveAttribute("href", "#fitur");
+    expect(screen.getByRole("link", { name: "Role Pengguna" })).toHaveAttribute("href", "#role-pengguna");
+    expect(screen.getByRole("button", { name: /Masuk sebagai Dosen/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Masuk sebagai Admin/i })).toBeInTheDocument();
+    expect(screen.queryByText(/Koordinator/i)).not.toBeInTheDocument();
   });
 
   it.each([
-    ["Dosen", /Dosen Demo/i, "/lecturer/dashboard"],
-    ["Koordinator", /Selamat datang, Koordinator/i, "/coordinator/dashboard"],
-    ["Admin", /Selamat datang, Admin/i, "/admin/dashboard"],
-  ])("mengarahkan akun %s ke dashboard role", async (roleLabel, heading) => {
+    ["Dosen", /Selamat datang, Dosen Demo/i],
+    ["Admin", /Pantau aktivitas SiTa/i],
+  ])("mengarahkan akun %s ke dashboard yang benar", async (roleLabel, heading) => {
     const user = userEvent.setup();
     renderApp("/login");
-    await user.click(
-      await screen.findByRole("button", {
-        name: new RegExp(`Masuk sebagai ${roleLabel}`, "i"),
+
+    await user.click(await screen.findByRole("button", { name: new RegExp(`Masuk sebagai ${roleLabel}`, "i") }));
+    expect(await screen.findByRole("heading", { name: heading, level: 1 })).toBeInTheDocument();
+  });
+
+  it("mengabaikan tujuan Koordinator lama setelah Admin masuk", async () => {
+    const user = userEvent.setup();
+    renderApp("/login", undefined, { from: { pathname: "/coordinator/requests" } });
+
+    await user.click(await screen.findByRole("button", { name: /Masuk sebagai Admin/i }));
+    expect(await screen.findByRole("heading", { name: /Pantau aktivitas SiTa/i })).toBeInTheDocument();
+    expect(screen.queryByText(/Akses ditolak/i)).not.toBeInTheDocument();
+  });
+
+  it("membersihkan sesi Koordinator lama tanpa membuat halaman error", async () => {
+    window.localStorage.setItem(
+      MOCK_SESSION_KEY,
+      JSON.stringify({
+        id: "legacy-coordinator",
+        name: "Akun Lama",
+        email: "legacy@telkomuniversity.ac.id",
+        role: "coordinator",
       }),
     );
-    expect(await screen.findByRole("heading", { name: heading })).toBeInTheDocument();
+
+    renderApp("/");
+
+    expect(await screen.findByRole("heading", { name: /Buat event.*Undang.*Selesai/i, level: 1 })).toBeInTheDocument();
+    expect(window.localStorage.getItem(MOCK_SESSION_KEY)).toBeNull();
   });
 
-  it("mencegah dosen membuka route koordinator", async () => {
-    renderApp("/coordinator/dashboard", "lecturer");
-    expect(await screen.findByRole("heading", { name: /tidak tersedia untuk role/i })).toBeInTheDocument();
-  });
-
-  it("mencegah dosen membuka route admin", async () => {
+  it("mencegah Dosen membuka ruang Admin", async () => {
     renderApp("/admin/dashboard", "lecturer");
-    expect(await screen.findByText(/403 · Akses ditolak/i)).toBeInTheDocument();
+    expect(await screen.findByText(/403.*Akses ditolak/i)).toBeInTheDocument();
   });
 
-  it("mencegah koordinator membuka manajemen pengguna", async () => {
-    renderApp("/admin/users", "coordinator");
-    expect(await screen.findByText(/403 · Akses ditolak/i)).toBeInTheDocument();
+  it("mencegah Admin membuka ruang Dosen", async () => {
+    renderApp("/lecturer/events", "admin");
+    expect(await screen.findByText(/403.*Akses ditolak/i)).toBeInTheDocument();
   });
 
-  it("admin tidak otomatis dapat memberikan approval jadwal", async () => {
-    renderApp("/coordinator/requests/req-003/approval", "admin");
-    expect(await screen.findByText(/403 · Akses ditolak/i)).toBeInTheDocument();
-    expect(screen.getByText(/Permission production tetap harus divalidasi/i)).toBeInTheDocument();
-  });
-
-  it("navigation berubah sesuai role", async () => {
+  it("menampilkan navigasi sesuai role", async () => {
     renderApp("/lecturer/dashboard", "lecturer");
-    expect(await screen.findByRole("link", { name: "Ketersediaan" })).toBeInTheDocument();
-    expect(screen.queryByRole("link", { name: "Pengguna" })).not.toBeInTheDocument();
+    const navigation = await screen.findByRole("navigation", { name: "Navigasi utama" });
+    expect(within(navigation).getByRole("link", { name: "Buat Event" })).toBeInTheDocument();
+    expect(within(navigation).getByRole("link", { name: "Undangan" })).toBeInTheDocument();
+    expect(within(navigation).queryByRole("link", { name: "Data Dosen" })).not.toBeInTheDocument();
   });
 
-  it("logout menghapus sesi mock", async () => {
+  it("logout menghapus sesi demo", async () => {
     const user = userEvent.setup();
     renderApp("/lecturer/dashboard", "lecturer");
     await user.click(await screen.findByRole("button", { name: "Keluar" }));
+
     await waitFor(() => expect(window.localStorage.getItem(MOCK_SESSION_KEY)).toBeNull());
-    expect(await screen.findByRole("heading", { name: "Selamat datang" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: /Buat event.*Undang.*Selesai/i, level: 1 })).toBeInTheDocument();
   });
 });

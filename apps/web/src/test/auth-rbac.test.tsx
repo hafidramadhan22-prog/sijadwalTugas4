@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
-import { MOCK_SESSION_KEY } from "../services/auth";
+import { MOCK_SESSION_KEY } from "../features/auth/auth.service";
 import { renderApp } from "./renderApp";
 
 describe("autentikasi demo dan RBAC dua role", () => {
@@ -61,6 +61,14 @@ describe("autentikasi demo dan RBAC dua role", () => {
   it("mencegah Admin membuka ruang Dosen", async () => {
     renderApp("/lecturer/events", "admin");
     expect(await screen.findByText(/403.*Akses ditolak/i)).toBeInTheDocument();
+  });
+
+  it.each([
+    ["lecturer", /Temukan waktu yang cocok bersama/i],
+    ["admin", /Availability seluruh dosen/i],
+  ] as const)("mengarahkan route availability lama sesuai role %s", async (role, heading) => {
+    renderApp("/availability", role);
+    expect(await screen.findByRole("heading", { name: heading, level: 1 })).toBeInTheDocument();
   });
 
   it("menampilkan navigasi sesuai role", async () => {

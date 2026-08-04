@@ -1,10 +1,10 @@
 import { render } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
-import { App } from "../App";
+import { App } from "../app/App";
 import { AuthProvider } from "../features/auth/AuthContext";
 import { mockAccounts } from "../mocks/fixtures";
-import { MOCK_SESSION_KEY } from "../services/auth";
-import type { UserRole } from "../types/domain";
+import { MOCK_SESSION_KEY } from "../features/auth/auth.service";
+import type { UserRole } from "../shared/types/domain";
 
 export function renderApp(path: string, role?: UserRole, state?: unknown) {
   if (role) {

@@ -36,4 +36,10 @@ describe("penautan Telegram M1", () => {
     renderApp("/link/telegram?token=demo-link-expired");
     expect(await screen.findByText(/tautan sudah kedaluwarsa/i)).toBeInTheDocument();
   });
+
+  it("tidak menautkan akun Admin sebagai identitas Telegram dosen", async () => {
+    renderApp("/link/telegram?token=demo-link-valid", "admin");
+    expect(await screen.findByRole("heading", { name: /Gunakan akun dosen/i })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Tautkan" })).not.toBeInTheDocument();
+  });
 });

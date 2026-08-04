@@ -7,8 +7,8 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { authService } from "../../services/auth";
-import type { User, UserRole } from "../../types/domain";
+import type { User, UserRole } from "../../shared/types/domain";
+import { authService } from "./auth.service";
 
 interface AuthContextValue {
   user: User | null;

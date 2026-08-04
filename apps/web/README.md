@@ -1,17 +1,38 @@
-# Frontend SiTa
+# SiTa Web
 
-Frontend React, Vite, TypeScript, dan Tailwind untuk demo SiTa Fakultas Informatika Telkom University.
+SiTa adalah website tracking dan penjadwalan meeting untuk dosen Fakultas Informatika Telkom University. Dosen dapat mengelola availability, mencari waktu bersama, membuat meeting, mengundang dosen lain, dan memantau respons peserta.
 
-Versi ini sengaja disederhanakan menjadi dua role:
+Dalam rancangan production, SiTa mempunyai dua wadah yang memakai data serta aturan bisnis yang sama:
 
-- **Dosen** membuat event, menambahkan peserta, menjawab undangan, dan melihat preview kalender setelah event diterima.
-- **Admin** memantau seluruh event, data dosen, dan status integrasi.
+- **Website SiTa** untuk pengelolaan lengkap dan monitoring.
+- **Satu bot Telegram SiTa** untuk undangan, respons, pengingat, dan tindakan cepat.
 
-Seluruh alur masih berupa demo frontend. Data disimpan pada `localStorage`; tidak ada undangan, pesan Telegram, atau event kalender yang benar-benar dikirim.
+Google Calendar atau Microsoft Calendar terhubung secara individual ke akun masing-masing dosen. Backend dan database menjadi sumber kebenaran; website, bot, dan kalender tidak memiliki status meeting yang berdiri sendiri.
+
+## Status implementasi
+
+Versi saat ini adalah **demo frontend M1** dengan dua role:
+
+- **Dosen:** mengelola availability sendiri, membaca availability dosen lain, membandingkan beberapa dosen, membuat meeting, memilih peserta, dan merespons undangan.
+- **Admin:** memantau meeting, availability, direktori dosen, dan status integrasi sesuai permission.
+
+Data demo disimpan di `localStorage`. Belum ada pesan Telegram, pembacaan kalender, atau event kalender yang benar-benar dikirim. Status koneksi kalender pada UI adalah simulasi dan diberi label secara jelas.
+
+## Dokumentasi arsitektur
+
+Mulai dari [indeks dokumentasi](./docs/README.md), kemudian baca:
+
+1. [Konsep produk](./docs/01-KONSEP-PRODUK.md)
+2. [Arsitektur website](./docs/02-ARSITEKTUR-WEB.md)
+3. [Struktur project](./docs/03-STRUKTUR-PROJECT.md)
+4. [Alur dan status](./docs/04-ALUR-DAN-STATUS.md)
+5. [Kontrak integrasi](./docs/05-KONTRAK-INTEGRASI.md)
+6. [Roadmap implementasi](./docs/06-ROADMAP.md)
+7. [Pemetaan modul dan kepemilikan data](./docs/07-PEMETAAN-MODUL-DAN-DATA.md)
 
 ## Menjalankan aplikasi
 
-Requirement: Node.js 20 LTS atau lebih baru dan npm 10 atau lebih baru.
+Kebutuhan minimum: Node.js 20 LTS dan npm 10.
 
 ```powershell
 cd C:\sijadwal\apps\web
@@ -20,38 +41,56 @@ npm install
 npm run dev
 ```
 
-Buka URL yang dicetak Vite, biasanya `http://localhost:5173`. Pada halaman masuk, pilih **Dosen** atau **Admin** tanpa memasukkan password.
+Buka URL yang ditampilkan Vite, biasanya `http://localhost:5173`. Pilih **Dosen** atau **Admin** pada halaman login demo tanpa password.
 
-Jika dependensi sudah pernah dipasang dan file `.env` sudah tersedia, cukup jalankan:
+Jika dependency dan `.env` sudah tersedia:
 
 ```powershell
 cd C:\sijadwal\apps\web
 npm run dev
 ```
 
-## Alur demo Dosen
+## Alur demo dosen
 
-1. Pilih **Masuk sebagai Dosen**.
-2. Buka **Buat Event**.
-3. Isi nama, agenda, tanggal, jam, dan lokasi.
-4. Pilih dosen dari daftar atau tambahkan nama dan email peserta.
-5. Buat event, lalu gunakan **Simulasikan peserta menerima** pada detail event.
-6. Setelah semua peserta menerima, preview kalender menampilkan judul, waktu, lokasi, peserta, dan deskripsi agenda.
+1. Masuk sebagai Dosen.
+2. Buka **Availability**.
+3. Gunakan tombol **Pilih tanggal**, lalu atur jam dan durasi slot 30 menit sampai 6 jam.
+4. Pilih nama sendiri untuk mengubah slot atau pilih beberapa dosen pada mode **Gabungan**.
+5. Buka **Buat Event**, isi agenda, waktu, lokasi, dan cari peserta berdasarkan nama atau kode dosen maksimal tiga karakter.
+6. Buat meeting dan pantau respons peserta.
+7. Terima atau tolak undangan melalui halaman **Undangan**.
+8. Setelah meeting diterima, lihat preview data yang nantinya dikirim ke kalender.
 
-Halaman **Undangan** juga memiliki tombol **Terima** dan **Tidak Bisa** untuk mencoba alur dari sisi peserta.
+## Struktur source
 
-## Integrasi yang belum aktif
+```text
+src/
+|-- app/                   router dan layout aplikasi
+|-- features/
+|   |-- admin/             monitoring untuk role Admin
+|   |-- auth/              session, role, permission, dan guard
+|   |-- availability/      availability individu dan gabungan
+|   |-- integrations/      adapter Telegram dan koneksi kalender per dosen
+|   |-- meetings/          meeting, peserta, undangan, dan respons
+|   |-- profile/           identitas dan koneksi akun dosen
+|   `-- public/            login, 403, dan 404
+|-- mocks/                 fixture khusus mode demo
+|-- shared/                API client, UI generik, config, utilitas, dan tipe bersama
+|-- test/                  test role, route, availability, meeting, Telegram, dan kalender
+|-- index.css
+`-- main.tsx
+```
 
-Tombol Google Calendar dan Microsoft Calendar sengaja dinonaktifkan. Integrasi asli memerlukan backend, OAuth, serta izin kalender dan tidak dibuat pada demo frontend ini. Bot Telegram juga baru ditampilkan sebagai rancangan satu bot untuk seluruh pengguna.
+Batas tiap folder dan aturan dependensinya dijelaskan pada [Struktur Project](./docs/03-STRUKTUR-PROJECT.md).
 
-## Environment
+## Environment frontend
 
 ```env
 VITE_API_BASE_URL=http://localhost:8000
 VITE_USE_MOCK_API=true
 ```
 
-Path auth dan Telegram boleh dibiarkan kosong pada demo. Jangan menyimpan OAuth secret, token bot, SMTP secret, atau credential database di variable Vite karena seluruh variable frontend dapat dilihat pengguna.
+Path auth, Telegram, dan kalender boleh kosong pada mode demo. Jangan menyimpan client secret OAuth, token bot, refresh token, password database, atau key enkripsi pada environment Vite karena nilainya dapat dibaca dari browser.
 
 ## Pemeriksaan kualitas
 
@@ -76,6 +115,7 @@ Dosen:
 - `/lecturer/events/new`
 - `/lecturer/events/:id`
 - `/lecturer/invitations`
+- `/lecturer/availability`
 - `/lecturer/profile`
 
 Admin:
@@ -83,7 +123,8 @@ Admin:
 - `/admin/dashboard`
 - `/admin/events`
 - `/admin/events/:id`
+- `/admin/availability`
 - `/admin/users`
 - `/admin/integrations`
 
-Route guard frontend membantu UX demo. Pada produksi, backend tetap harus memvalidasi identitas, role, ownership, dan izin setiap operasi.
+Route guard frontend membantu UX, tetapi backend production tetap wajib memvalidasi session, role, ownership, dan permission pada setiap operasi.

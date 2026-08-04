@@ -1,8 +1,8 @@
 import type { ReactNode } from "react";
 import { Navigate, useLocation } from "react-router-dom";
-import { hasPermission, isRoleAllowed } from "../../config/access";
-import type { Permission, UserRole } from "../../types/domain";
-import { LoadingScreen } from "../../components/feedback";
+import { LoadingScreen } from "../../shared/components/feedback";
+import { hasPermission, isRoleAllowed } from "../../shared/config/access";
+import type { Permission, UserRole } from "../../shared/types/domain";
 import { useAuth } from "./AuthContext";
 
 interface RequireAccessProps {

@@ -1,6 +1,6 @@
 import { screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import type { UserRole } from "../types/domain";
+import type { UserRole } from "../shared/types/domain";
 import { renderApp } from "./renderApp";
 
 interface RouteCase {
@@ -15,12 +15,14 @@ const routeCases: RouteCase[] = [
   { role: "lecturer", path: "/lecturer/events/new", marker: /Satu form, langsung bagikan/i },
   { role: "lecturer", path: "/lecturer/events/event-001", marker: /Sinkronisasi Proyek SiTa/i },
   { role: "lecturer", path: "/lecturer/invitations", marker: /Event yang mengundang Anda/i },
+  { role: "lecturer", path: "/lecturer/availability", marker: /Temukan waktu yang cocok bersama/i },
   { role: "lecturer", path: "/lecturer/profile", marker: /^Dosen Demo$/i },
   { role: "admin", path: "/admin/dashboard", marker: /Pantau aktivitas SiTa/i },
   { role: "admin", path: "/admin/events", marker: /^Semua event$/i },
   { role: "admin", path: "/admin/events/event-001", marker: /Sinkronisasi Proyek SiTa/i },
+  { role: "admin", path: "/admin/availability", marker: /Availability seluruh dosen/i },
   { role: "admin", path: "/admin/users", marker: /Dosen SiTa/i },
-  { role: "admin", path: "/admin/integrations", marker: /Satu bot, satu alur/i },
+  { role: "admin", path: "/admin/integrations", marker: /Dua kanal, satu alur penjadwalan/i },
 ];
 
 describe("route aktif tidak menghasilkan halaman kosong", () => {

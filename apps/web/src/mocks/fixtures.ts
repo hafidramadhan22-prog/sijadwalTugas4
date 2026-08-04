@@ -1,4 +1,4 @@
-import type { ManagedUser, User } from "../types/domain";
+import type { ManagedUser, User } from "../shared/types/domain";
 
 const faculty = "Fakultas Informatika";
 

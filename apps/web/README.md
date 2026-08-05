@@ -7,7 +7,7 @@ Dalam rancangan production, SiTa mempunyai dua wadah yang memakai data serta atu
 - **Website SiTa** untuk pengelolaan lengkap dan monitoring.
 - **Satu bot Telegram SiTa** untuk undangan, respons, pengingat, dan tindakan cepat.
 
-Google Calendar atau Microsoft Calendar terhubung secara individual ke akun masing-masing dosen. Backend dan database menjadi sumber kebenaran; website, bot, dan kalender tidak memiliki status meeting yang berdiri sendiri.
+Backend dan database menjadi sumber kebenaran untuk website serta bot. UI Google/Microsoft Calendar yang masih ada pada demo diposisikan sebagai ekstensi opsional setelah alur web dan Telegram stabil.
 
 ## Status implementasi
 
@@ -16,7 +16,7 @@ Versi saat ini adalah **demo frontend M1** dengan dua role:
 - **Dosen:** mengelola availability sendiri, membaca availability dosen lain, membandingkan beberapa dosen, membuat meeting, memilih peserta, dan merespons undangan.
 - **Admin:** memantau meeting, availability, direktori dosen, dan status integrasi sesuai permission.
 
-Data demo disimpan di `localStorage`. Belum ada pesan Telegram, pembacaan kalender, atau event kalender yang benar-benar dikirim. Status koneksi kalender pada UI adalah simulasi dan diberi label secara jelas.
+Data demo disimpan di `localStorage`. Belum ada backend bersama atau pesan Telegram nyata. Status koneksi kalender pada UI tetap berupa simulasi opsional dan diberi label secara jelas.
 
 ## Dokumentasi arsitektur
 
@@ -29,6 +29,7 @@ Mulai dari [indeks dokumentasi](./docs/README.md), kemudian baca:
 5. [Kontrak integrasi](./docs/05-KONTRAK-INTEGRASI.md)
 6. [Roadmap implementasi](./docs/06-ROADMAP.md)
 7. [Pemetaan modul dan kepemilikan data](./docs/07-PEMETAAN-MODUL-DAN-DATA.md)
+8. [Arsitektur satu bot Telegram](./docs/08-ARSITEKTUR-BOT-TELEGRAM.md)
 
 ## Menjalankan aplikasi
 
@@ -59,7 +60,7 @@ npm run dev
 5. Buka **Buat Event**, isi agenda, waktu, lokasi, dan cari peserta berdasarkan nama atau kode dosen maksimal tiga karakter.
 6. Buat meeting dan pantau respons peserta.
 7. Terima atau tolak undangan melalui halaman **Undangan**.
-8. Setelah meeting diterima, lihat preview data yang nantinya dikirim ke kalender.
+8. Setelah meeting diterima, lihat tracking status dan preview integrasi opsional yang tersedia pada demo.
 
 ## Struktur source
 
@@ -70,7 +71,7 @@ src/
 |   |-- admin/             monitoring untuk role Admin
 |   |-- auth/              session, role, permission, dan guard
 |   |-- availability/      availability individu dan gabungan
-|   |-- integrations/      adapter Telegram dan koneksi kalender per dosen
+|   |-- integrations/      satu bot Telegram dan ekstensi kalender opsional
 |   |-- meetings/          meeting, peserta, undangan, dan respons
 |   |-- profile/           identitas dan koneksi akun dosen
 |   `-- public/            login, 403, dan 404
@@ -90,7 +91,7 @@ VITE_API_BASE_URL=http://localhost:8000
 VITE_USE_MOCK_API=true
 ```
 
-Path auth, Telegram, dan kalender boleh kosong pada mode demo. Jangan menyimpan client secret OAuth, token bot, refresh token, password database, atau key enkripsi pada environment Vite karena nilainya dapat dibaca dari browser.
+Path auth, Telegram, dan kalender opsional boleh kosong pada mode demo. Jangan menyimpan client secret OAuth, token bot, password database, atau key enkripsi pada environment Vite karena nilainya dapat dibaca dari browser.
 
 ## Pemeriksaan kualitas
 

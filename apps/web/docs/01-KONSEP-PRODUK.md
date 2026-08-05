@@ -2,72 +2,98 @@
 
 ## Ringkasan
 
-SiTa adalah website untuk dosen Fakultas Informatika yang digunakan untuk mencatat availability, menemukan waktu bersama, membuat meeting, mengundang dosen lain, dan memantau respons peserta. Sistem nantinya dapat digunakan melalui dua wadah:
+SiTa adalah sistem informasi berbasis website untuk dosen Fakultas Informatika. Tujuan utamanya adalah mempermudah dosen dalam:
 
-1. **Website** untuk pengaturan lengkap, pencarian dosen, heatmap availability, pembuatan meeting, dan monitoring.
-2. **Satu bot Telegram SiTa** untuk tindakan cepat seperti menerima undangan, menolak undangan, melihat agenda, menerima pengingat, dan memperbarui availability.
+- mencatat availability;
+- mencari waktu yang sama-sama tersedia;
+- membuat dan menjadwalkan meeting;
+- memilih dosen yang perlu hadir;
+- menerima atau menolak undangan;
+- melacak progres respons peserta sampai meeting siap dilaksanakan.
 
-Kedua wadah tidak boleh memiliki data yang terpisah. Perubahan dari website maupun Telegram harus masuk ke backend yang sama dan menghasilkan keadaan meeting yang sama.
+Setelah backend tersedia, satu bot Telegram SiTa menjadi kanal pendamping website untuk notifikasi, pengingat, melihat agenda, dan merespons undangan. Website dan bot tidak boleh menyimpan keadaan meeting yang berbeda.
 
-## Sasaran pengguna
+## Masalah yang diselesaikan
+
+Tanpa SiTa, pencarian waktu dan konfirmasi meeting tersebar di percakapan pribadi atau grup. Pengguna sulit mengetahui siapa yang tersedia, siapa yang belum merespons, dan jadwal mana yang sudah final.
+
+SiTa menyatukan tiga informasi utama:
+
+1. **Siapa yang perlu hadir.**
+2. **Kapan para dosen tersedia.**
+3. **Bagaimana status meeting dan respons setiap peserta.**
+
+## Pengguna dan tanggung jawab
 
 ### Dosen
 
 Dosen dapat:
 
-- mengelola availability miliknya sendiri;
-- mencari availability dosen lain dalam mode baca-saja;
+- mengatur availability miliknya sendiri;
+- melihat availability dosen lain dalam mode baca-saja;
 - memilih beberapa dosen untuk melihat availability gabungan;
-- membuat meeting beserta agenda, waktu, lokasi, dan peserta;
-- menerima atau menolak undangan meeting;
-- memantau respons seluruh peserta untuk meeting yang dibuat;
-- menautkan satu akun Telegram ke identitas kampus;
-- menautkan Google Calendar atau Microsoft Calendar miliknya sendiri.
+- membuat meeting berisi judul, agenda, tanggal, waktu, lokasi, dan peserta;
+- melihat meeting yang dibuat dan progres respons pesertanya;
+- menerima atau menolak undangan melalui website;
+- menautkan akun Telegram miliknya untuk tindakan cepat pada fase integrasi.
 
 ### Admin
 
 Admin dapat:
 
-- melihat seluruh meeting dan statusnya;
-- melihat direktori dosen dan status integrasi;
-- melihat availability dosen dalam mode baca-saja;
-- memantau kesehatan koneksi Telegram dan kalender;
-- membantu pemulihan penautan akun.
+- melihat ringkasan aktivitas meeting;
+- melihat seluruh meeting sesuai permission;
+- melihat direktori dan status akun dosen;
+- melihat availability dalam mode baca-saja;
+- memonitor status integrasi website dan bot Telegram.
 
-Admin tidak mengubah availability dosen dan tidak menerima undangan sebagai dosen.
+Admin tidak boleh mengubah availability, membuat keputusan respons, atau bertindak sebagai peserta atas nama dosen.
+
+## Ruang lingkup inti
+
+| Kemampuan | Termasuk inti |
+|---|---|
+| Login, session, role, dan permission | Ya |
+| Direktori dosen Informatika | Ya |
+| Availability individual dan gabungan | Ya |
+| Pembuatan dan tracking meeting | Ya |
+| Undangan serta respons peserta | Ya |
+| Satu bot Telegram untuk seluruh dosen | Ya, setelah backend |
+| Google/Microsoft Calendar | Opsional setelah alur inti stabil |
+| Solver otomatis, AI, atau orkestrator percakapan | Tidak |
 
 ## Istilah produk
 
 | Istilah | Arti |
 |---|---|
 | Availability | Waktu ketika seorang dosen menyatakan dapat menghadiri meeting. |
-| Meeting | Agenda pertemuan yang mempunyai pembuat, peserta, waktu, lokasi, dan status. |
-| Undangan | Permintaan kepada dosen untuk merespons meeting. |
+| Meeting | Pertemuan yang mempunyai pembuat, agenda, waktu, lokasi, peserta, dan status. |
+| Undangan | Permintaan kepada seorang dosen untuk merespons meeting. |
 | Respons | Jawaban `belum merespons`, `diterima`, atau `tidak bisa hadir`. |
-| Gabungan | Perbandingan availability dari dosen yang dipilih pengguna. |
-| Kalender pribadi | Google Calendar atau Microsoft Calendar milik masing-masing dosen. |
-| Satu bot | Satu identitas bot Telegram untuk seluruh dosen, bukan satu bot per dosen atau per fitur. |
+| Tracking meeting | Pemantauan status meeting dan respons setiap peserta. |
+| Gabungan | Perbandingan availability dari dosen yang dipilih. |
+| Satu bot | Satu identitas bot Telegram yang melayani seluruh dosen dan terhubung ke backend SiTa. |
 
-Source saat ini memakai nama teknis `AcademicEvent` untuk meeting. Nama tersebut dipertahankan sementara agar demo tidak rusak; istilah antarmuka dan dokumentasi menggunakan **meeting** sebagai konsep utama.
+Source M1 masih memakai nama teknis `AcademicEvent` pada beberapa tipe. Dokumentasi menggunakan istilah **meeting** sebagai istilah produk dan migrasi nama teknis dilakukan saat kontrak backend dikunci.
 
 ## Prinsip produk
 
-1. **Sederhana terlebih dahulu.** Alur utama harus dapat dipahami tanpa solver, AI, atau orkestrator percakapan.
-2. **Dosen mengendalikan datanya.** Dosen hanya mengubah availability dan koneksi miliknya sendiri.
-3. **Satu sumber kebenaran.** Website, bot, dan kalender tidak boleh mengambil keputusan status secara terpisah.
-4. **Konfirmasi eksplisit.** Meeting belum dianggap final sebelum aturan konfirmasi terpenuhi.
-5. **Privasi kalender.** Pengguna lain cukup melihat status tersedia/tidak tersedia, bukan judul agenda pribadi.
-6. **WIB sebagai tampilan utama.** Data produksi tetap disimpan sebagai waktu absolut dan timezone IANA.
+1. **Sederhana:** alur utama dapat digunakan tanpa solver atau AI.
+2. **Kepemilikan jelas:** dosen hanya mengubah availability dan respons miliknya.
+3. **Satu sumber kebenaran:** website dan Telegram selalu membaca data backend yang sama.
+4. **Konfirmasi eksplisit:** status meeting berubah berdasarkan respons yang tersimpan, bukan asumsi frontend.
+5. **Privasi:** pengguna lain tidak melihat detail agenda pribadi di balik availability.
+6. **Mudah dilacak:** pembuat meeting dapat melihat peserta yang menerima, menolak, atau belum menjawab.
+7. **WIB sebagai tampilan utama:** production tetap menyimpan waktu secara konsisten dengan timezone IANA.
 
-## Ruang lingkup saat ini
+## Status saat ini
 
-M1 adalah demo frontend. Data meeting, availability, status Telegram, dan koneksi kalender disimpan di browser melalui adapter yang terpisah. Belum ada pesan Telegram, pembacaan free/busy, atau event kalender yang benar-benar dikirim.
+M1 adalah demo frontend. Data disimpan lokal pada browser untuk mendemonstrasikan alur. Bot Telegram nyata, backend bersama, database production, dan autentikasi kampus belum aktif.
 
-## Di luar ruang lingkup M1
+## Kriteria keberhasilan produk inti
 
-- optimasi jadwal otomatis atau solver;
-- percakapan bebas berbasis AI;
-- sinkronisasi kalender dua arah;
-- pengiriman pesan Telegram nyata;
-- audit produksi dan administrasi token OAuth;
-- penjadwalan untuk mahasiswa atau pengguna di luar direktori dosen.
+- Dosen dapat menemukan waktu bersama tanpa bertanya satu per satu.
+- Dosen dapat membuat meeting dan memilih peserta dari direktori.
+- Setiap peserta dapat memberikan respons yang tercatat.
+- Pembuat dapat mengetahui progres respons dengan jelas.
+- Respons dari Telegram nantinya langsung terlihat di website tanpa duplikasi data.

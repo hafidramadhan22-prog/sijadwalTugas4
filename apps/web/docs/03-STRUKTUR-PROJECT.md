@@ -1,6 +1,6 @@
 # Struktur Project Frontend SiTa
 
-Dokumen ini menjelaskan struktur aktual `apps/web`, batas tanggung jawab setiap modul, dan aturan penambahan source baru. Struktur ini sudah menggunakan pendekatan **feature-first** agar alur meeting, availability, Telegram, profil, dan administrasi tidak kembali tercampur di folder umum.
+Dokumen ini menjelaskan struktur aktual `apps/web`, batas tanggung jawab setiap modul, dan aturan penambahan source baru. Struktur menggunakan pendekatan **feature-first** agar domain meeting, availability, satu bot Telegram, profil, dan administrasi tidak tercampur di folder umum.
 
 ## Struktur aktual
 
@@ -20,17 +20,17 @@ apps/web/
 |   |   |   |-- RequireAccess.tsx      # Guard role dan permission
 |   |   |   `-- auth.service.ts        # Adapter auth mock/API
 |   |   |-- availability/
-|   |   |   |-- AvailabilityBoard.tsx  # Pencarian, gabungan, kalender, dan slot
+|   |   |   |-- AvailabilityBoard.tsx  # Pencarian, gabungan, tanggal, dan slot
 |   |   |   |-- AvailabilityPages.tsx  # Halaman dosen dan admin
 |   |   |   `-- availability.repository.ts
 |   |   |-- integrations/
 |   |   |   |-- calendar/
-|   |   |   |   `-- calendar.service.ts # Koneksi kalender per dosen
+|   |   |   |   `-- calendar.service.ts # Ekstensi kalender opsional pada demo
 |   |   |   `-- telegram/
 |   |   |       |-- TelegramLinkPage.tsx
 |   |   |       `-- telegram.service.ts  # Satu bot untuk seluruh dosen
 |   |   |-- meetings/
-|   |   |   |-- MeetingCards.tsx       # Presentasi meeting dan kalender
+|   |   |   |-- MeetingCards.tsx       # Presentasi meeting dan status peserta
 |   |   |   |-- MeetingPages.tsx       # Dashboard, pembuatan, detail, undangan
 |   |   |   `-- meeting.repository.ts
 |   |   |-- profile/
@@ -67,10 +67,10 @@ Setiap folder mewakili kemampuan pengguna, bukan jenis file teknis. Komponen, ha
 
 - `auth`: masuk, session, role, permission, dan guard.
 - `availability`: jadwal tersedia dosen, gabungan beberapa dosen, rentang tanggal, dan durasi.
-- `meetings`: membuat meeting, peserta, undangan, respons, status, dan preview kalender.
+- `meetings`: membuat meeting, peserta, undangan, respons, tracking status, dan presentasi detail meeting.
 - `integrations/telegram`: penautan satu akun dosen ke satu bot Telegram SiTa.
-- `integrations/calendar`: status koneksi Google/Microsoft milik masing-masing dosen dan awal alur OAuth backend.
-- `profile`: identitas dosen serta akses ke koneksi Telegram dan kalender.
+- `integrations/calendar`: service simulasi kalender. Foldernya sudah terpisah, tetapi pada M1 masih dipanggil langsung oleh halaman availability dan beberapa UI lain.
+- `profile`: identitas dosen dan akses penautan Telegram; UI kalender yang ada tetap berstatus simulasi opsional.
 - `admin`: tampilan baca/monitoring untuk seluruh data yang memang diizinkan.
 - `public`: halaman yang tidak membutuhkan session.
 
@@ -109,8 +109,17 @@ Aturan wajib:
 4. Komponen React tidak memanggil `fetch` secara langsung; akses data melewati service/repository.
 5. Repository tidak mengimpor React atau komponen UI.
 6. `localStorage` hanya boleh berada di adapter demo atau utilitas storage.
-7. Secret OAuth, token bot, refresh token kalender, dan key enkripsi tidak boleh berada di source atau environment Vite.
+7. Token bot, secret webhook, secret OAuth, dan key enkripsi tidak boleh berada di source atau environment Vite.
 8. Akses lintas feature dilakukan melalui service/repository publik yang jelas. Jika alurnya semakin kompleks, pindahkan orkestrasi ke use case backend, bukan ke komponen.
+
+### Pengecualian dan utang teknis M1
+
+- `AvailabilityPages.tsx` masih mengimpor `calendar.service.ts` dan memuatnya bersama repository availability.
+- `MeetingPages.tsx` mengimpor repository availability untuk menampilkan ringkasan jumlah pola waktu peserta.
+- `MeetingPages.tsx` dan `AdminPages.tsx` masih menggabungkan beberapa halaman dalam satu file besar.
+- Model lintas feature masih terkumpul di `shared/types/domain.ts`.
+
+Pengecualian ini didokumentasikan agar struktur aktual tidak dianggap sudah sama dengan struktur target. Refaktor dilakukan bertahap tanpa mengubah perilaku demo.
 
 ## Penempatan file baru
 
@@ -126,8 +135,8 @@ Contoh:
 | Kebutuhan | Lokasi |
 |---|---|
 | Komponen pemilih dosen | `features/availability/` atau `features/meetings/`, sesuai alurnya |
-| Adapter status/OAuth kalender | `features/integrations/calendar/calendar.service.ts` |
-| Penggabungan free/busy production | Backend availability use case; frontend hanya menerima hasil aman |
+| Penautan dan status Telegram | `features/integrations/telegram/` |
+| Ekstensi status/OAuth kalender | `features/integrations/calendar/calendar.service.ts` |
 | Tombol dan card generik | `shared/components/` |
 | Konfigurasi item navbar per role | `shared/config/navigation.ts` |
 | Route baru admin | `app/App.tsx`, halamannya tetap di `features/admin/` |
@@ -149,7 +158,9 @@ Struktur saat ini sengaja tidak memecah setiap halaman menjadi banyak file kecil
 1. Pecah `MeetingPages.tsx` per halaman dan ekstrak form meeting menjadi komponen tersendiri.
 2. Pecah `AdminPages.tsx` per area monitoring.
 3. Pisahkan model besar `shared/types/domain.ts` ke tipe publik masing-masing feature.
-4. Lengkapi `features/integrations/calendar/` dengan kontrak HTTP setelah endpoint backend tersedia; OAuth tetap dijalankan backend.
+4. Prioritaskan adapter HTTP meeting, availability, dan Telegram.
 5. Ganti repository demo dengan repository HTTP tanpa mengubah komponen presentasi.
+6. Pisahkan pemuatan kalender dari availability; error kalender tidak boleh membuat availability gagal dimuat.
+7. Jadikan status kalender sebagai data opsional yang dapat dimuat terpisah setelah data inti tersedia.
 
 Refaktor tidak boleh mengubah istilah UI, warna Telkom University, role, route publik, atau perilaku demo tanpa keputusan produk baru.

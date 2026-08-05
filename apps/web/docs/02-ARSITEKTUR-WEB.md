@@ -1,98 +1,141 @@
 # Arsitektur Website SiTa
 
-## Kondisi frontend saat ini
+## Arsitektur frontend saat ini
 
-Frontend menggunakan React, TypeScript, Vite, Tailwind CSS, React Router, dan Vitest. Source sudah disusun secara feature-first agar setiap kemampuan mempunyai UI dan batas data yang jelas:
+Frontend menggunakan React, TypeScript, Vite, Tailwind CSS, React Router, dan Vitest. Source disusun secara feature-first:
 
 ```text
 main.tsx
-    |
-    v
-app (router dan layout)
-    |
-    v
-features (auth, availability, meetings, admin, profil, integrasi)
-    |
-    v
-repository/service per feature
-    |
-    +-- localStorage dan fixture pada mode demo
-    `-- endpoint backend ketika mode production tersedia
+   |
+   v
+app: router, layout, guard
+   |
+   v
+features: auth, availability, meetings, admin, profile, integrations
+   |
+   v
+repository atau service per feature
+   |
+   +-- localStorage dan fixture untuk demo M1
+   `-- Backend API setelah integrasi production
 ```
 
-Autentikasi, penautan Telegram, dan koneksi kalender sudah mempunyai service masing-masing. Repository meeting dan availability masih memakai `localStorage` pada mode demo. Status koneksi kalender tidak lagi menjadi bagian dari data availability; keduanya baru digabungkan saat halaman membutuhkan tampilan status atau saat backend menghitung free/busy. Karena itu, mode non-demo belum dapat dianggap implementasi produksi lengkap walaupun UI dan route sudah tersedia.
+Frontend saat ini dapat mendemonstrasikan meeting, availability, undangan, dua role, penautan Telegram, dan status integrasi. Frontend belum menjadi sumber kebenaran production karena datanya masih berada di browser.
 
-## Arsitektur target
+Pada implementasi M1, kalender belum sepenuhnya terisolasi. `AvailabilityPages.tsx` masih memuat `calendarService.list()` bersama data availability, `AvailabilityBoard.tsx` menampilkan status provider, dan halaman meeting menampilkan preview kalender. Seluruh fungsi tersebut hanya simulasi visual; tidak ada OAuth, pembacaan agenda, free/busy, atau sinkronisasi event nyata.
 
 ```mermaid
 flowchart LR
-    D[Dosen] --> WEB[Website SiTa]
+    UI[Halaman React M1] --> MR[Meeting Repository]
+    UI --> AR[Availability Repository]
+    UI --> TS[Telegram Link Service]
+    UI --> CS[Calendar Service Demo]
+
+    MR --> LS[(localStorage)]
+    AR --> LS
+    TS --> LS
+    CS --> LS
+```
+
+Coupling kalender tersebut adalah utang teknis M1. Targetnya, kegagalan atau penonaktifan kalender tidak boleh menghalangi meeting dan availability.
+
+## Arsitektur target inti
+
+```mermaid
+flowchart LR
+    D[Dosen Informatika] --> WEB[Website SiTa]
     D --> BOT[Satu Bot Telegram SiTa]
     A[Admin] --> WEB
 
     WEB --> API[Backend API SiTa]
-    BOT --> WH[Telegram Webhook]
-    WH --> API
+    BOT --> HOOK[Telegram Webhook]
+    HOOK --> API
 
-    API --> AUTH[Identitas & RBAC]
-    API --> MEET[Meeting & Undangan]
-    API --> AVAIL[Availability]
-    API --> INTEG[Integration Service]
+    API --> AUTH[Identity dan RBAC]
+    API --> DIR[Direktori Dosen]
+    API --> AV[Availability]
+    API --> MT[Meeting dan Undangan]
+    API --> NT[Notification Service]
 
-    AUTH --> DB[(PostgreSQL)]
-    MEET --> DB
-    AVAIL --> DB
-    INTEG --> DB
+    AUTH --> DB[(Database SiTa)]
+    DIR --> DB
+    AV --> DB
+    MT --> DB
+    NT --> OUT[(Outbox)]
+    OUT --> TG[Telegram Bot API]
 
-    INTEG --> TG[Telegram Bot API]
-    INTEG --> GC[Google Calendar]
-    INTEG --> MS[Microsoft Graph Calendar]
-    API --> JOB[Outbox / Worker]
-    JOB --> INTEG
+    API -. ekstensi opsional .-> CAL[Google atau Microsoft Calendar]
 ```
 
-## Aturan sumber data
+Website dan bot Telegram adalah adapter masuk menuju backend. Keduanya tidak boleh mengimplementasikan aturan status meeting secara terpisah.
 
-- PostgreSQL adalah sumber kebenaran untuk user, meeting, peserta, respons, availability, dan status integrasi.
-- Website tidak berkomunikasi langsung dengan Telegram atau provider kalender.
-- Bot tidak menulis jadwal ke database sendiri; bot memanggil use case backend yang sama dengan website.
-- Worker mengirim notifikasi dan sinkronisasi kalender dari outbox agar request pengguna tidak bergantung pada layanan eksternal.
-- Callback provider harus idempotent karena webhook atau retry dapat diterima lebih dari sekali.
+## Lapisan sistem
+
+### Kanal pengguna
+
+- Website menyediakan pengalaman lengkap: direktori, availability, pembuatan meeting, tracking, dan administrasi.
+- Bot Telegram menyediakan tindakan cepat: menerima notifikasi, melihat ringkasan, menerima/menolak undangan, dan pengingat.
+
+### Backend aplikasi
+
+Backend memegang autentikasi, permission, validasi kepemilikan data, aturan status meeting, dan orkestrasi notifikasi.
+
+### Database
+
+Database menyimpan identitas, availability, meeting, peserta, respons, tautan Telegram, audit, dan pekerjaan notifikasi. Browser dan bot tidak menjadi database alternatif.
+
+### Integrasi eksternal
+
+Telegram adalah integrasi utama setelah backend. Kalender eksternal tetap dapat ditambahkan kemudian melalui adapter terpisah tanpa mengubah domain meeting atau availability.
 
 ## Modul backend yang dibutuhkan
 
 | Modul | Tanggung jawab |
 |---|---|
-| Identity | Login kampus, session, role, dan permission. |
-| Lecturer Directory | Data dosen, kode dosen, fakultas, dan status aktif. |
-| Availability | Pola mingguan, pengecualian per tanggal, dan hasil gabungan. |
-| Meeting | Draft, peserta, waktu, lokasi, agenda, dan status. |
-| Invitation | Respons peserta dan riwayat perubahan. |
-| Telegram Integration | Penautan akun, webhook, tombol respons, dan pengingat. |
-| Calendar Integration | OAuth, free/busy, pembuatan event, pembaruan, dan pencabutan koneksi. |
-| Audit & Outbox | Jejak tindakan penting dan pengiriman pekerjaan eksternal yang dapat diulang. |
+| Identity & Access | Login, session, role, permission, dan ownership. |
+| Lecturer Directory | Identitas dosen, email, kode maksimal tiga karakter, program studi, dan status aktif. |
+| Availability | Pola availability, perubahan per tanggal, pencarian rentang, dan hasil gabungan. |
+| Meeting | Judul, agenda, waktu, lokasi, pembuat, peserta, dan status meeting. |
+| Invitation | Respons peserta serta waktu respons. |
+| Telegram Integration | Penautan akun, webhook, command/callback, notifikasi, dan pengingat. |
+| Notification & Outbox | Pengiriman pesan yang dapat dicoba ulang tanpa menduplikasi aksi. |
+| Audit | Jejak tindakan penting dari website dan Telegram. |
+
+Pada arsitektur target, Calendar Integration bukan dependensi wajib modul inti. Modul tersebut baru diaktifkan jika sinkronisasi kalender kembali masuk prioritas implementasi. Pernyataan ini merupakan target pemisahan, bukan kondisi penuh source M1 saat ini.
 
 ## Entitas inti
 
 | Entitas | Keterangan |
 |---|---|
-| `User` | Identitas aplikasi dan role. |
-| `LecturerProfile` | Kode dosen dan informasi akademik. |
-| `TelegramAccountLink` | Pemetaan identitas dosen ke satu akun Telegram. |
-| `CalendarConnection` | Provider, scope, status, dan token terenkripsi per dosen. |
-| `AvailabilityRule` | Pola availability berulang. |
-| `AvailabilityOverride` | Perubahan khusus pada tanggal dan waktu tertentu. |
-| `Meeting` | Agenda meeting dan status utamanya. |
-| `MeetingParticipant` | Dosen yang diundang dan responsnya. |
-| `CalendarEventLink` | ID event provider setelah meeting disinkronkan. |
-| `OutboxEvent` | Pekerjaan notifikasi atau sinkronisasi yang menunggu diproses. |
-| `AuditLog` | Catatan append-only untuk tindakan penting. |
+| `User` | Identitas dan role Dosen/Admin. |
+| `LecturerProfile` | Informasi dosen Informatika dan kode dosen. |
+| `AvailabilityRule` | Pola waktu tersedia yang berulang. |
+| `AvailabilityOverride` | Perubahan tersedia/tidak tersedia pada tanggal tertentu. |
+| `Meeting` | Data utama meeting dan statusnya. |
+| `MeetingParticipant` | Peserta meeting beserta respons. |
+| `TelegramAccountLink` | Pemetaan user kampus dengan akun Telegram. |
+| `OutboxEvent` | Pekerjaan notifikasi atau pengingat yang menunggu dikirim. |
+| `AuditLog` | Catatan append-only tindakan penting. |
+
+## Aturan sumber data
+
+- Backend dan database adalah sumber kebenaran production.
+- Website dan bot memanggil use case yang sama untuk merespons undangan.
+- Status meeting dihitung backend dari data meeting dan peserta.
+- Bot tidak menulis file atau database sendiri.
+- Frontend tidak menentukan permission hanya berdasarkan menu yang terlihat.
+- Notifikasi dikirim melalui outbox agar kegagalan Telegram tidak membatalkan transaksi meeting.
 
 ## Batas keamanan
 
-- Route guard frontend hanya membantu pengalaman pengguna, bukan pengaman data.
-- Backend memvalidasi session, role, ownership, dan permission pada setiap endpoint.
-- Availability detail hanya dapat diubah oleh pemiliknya.
-- Admin mendapatkan tampilan baca-saja kecuali endpoint administrasi yang secara eksplisit diizinkan.
-- Token bot, client secret, refresh token, dan encryption key tidak boleh masuk bundle Vite.
-- UI gabungan hanya menampilkan status bebas/sibuk, bukan isi agenda kalender dosen lain.
+- Backend memvalidasi session, role, ownership, dan permission pada setiap operasi.
+- Dosen hanya dapat mengubah availability dan respons miliknya.
+- Admin bersifat monitoring untuk availability dan respons peserta.
+- Token bot serta secret webhook hanya berada di environment backend.
+- Token penautan Telegram sekali pakai, singkat masa berlakunya, dan tidak menyimpan data sensitif.
+- Callback Telegram harus idempotent agar klik ulang tidak menghasilkan respons ganda.
+- Availability dosen lain tidak menampilkan isi agenda pribadi.
+
+## Batas arsitektur M1
+
+M1 hanya membuktikan alur frontend. `localStorage`, fixture, dan tombol simulasi tidak boleh dianggap kontrak database production. Ketika backend tersedia, UI tetap dipertahankan dan repository demo diganti dengan client API.

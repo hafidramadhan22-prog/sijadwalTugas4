@@ -1,88 +1,107 @@
-# Kontrak Integrasi
+# Kontrak API dan Integrasi
 
-Dokumen ini adalah rancangan kontrak antara frontend, backend, satu bot Telegram, dan provider kalender. Nama endpoint dapat berubah sebelum implementasi, tetapi tanggung jawab dan batas keamanannya tidak boleh berubah.
+Dokumen ini menetapkan rancangan kontrak antara frontend, backend, dan satu bot Telegram. Nama endpoint masih dapat disesuaikan, tetapi kepemilikan data, permission, dan bentuk status harus tetap konsisten.
 
-## Kontrak API frontend
+## Ketentuan umum API
 
-Semua endpoint production menggunakan session aman, JSON, `request_id`, dan error envelope yang konsisten.
+- Semua endpoint production menggunakan HTTPS dan session aman.
+- Response dan request utama menggunakan JSON.
+- Setiap error memakai envelope yang konsisten.
+- Backend tidak mempercayai role, user ID, atau status yang dikirim frontend tanpa validasi session.
+- Operasi yang mengubah data mendukung idempotensi jika dapat dipanggil ulang dari Telegram atau retry jaringan.
+
+## Kontrak frontend inti
 
 | Method | Endpoint | Akses | Tujuan |
 |---|---|---|---|
 | `GET` | `/me` | Login | Mengambil identitas, role, dan permission. |
-| `GET` | `/lecturers` | Dosen/Admin | Mencari direktori dosen berdasarkan nama atau kode. |
-| `GET` | `/availability` | Dosen/Admin | Membaca availability sesuai rentang dan lecturer IDs. |
-| `PUT` | `/availability/me/slots` | Dosen | Menetapkan availability milik sendiri. |
-| `GET` | `/meetings` | Dosen/Admin | Dosen melihat meeting terkait; Admin melihat seluruh meeting. |
-| `POST` | `/meetings` | Dosen | Membuat meeting dan peserta. |
-| `GET` | `/meetings/{id}` | Dosen terkait/Admin | Membaca detail meeting. |
-| `POST` | `/meetings/{id}/responses/me` | Dosen peserta | Menerima atau menolak undangan. |
-| `GET` | `/integrations/telegram/status` | Dosen | Membaca status akun Telegram milik sendiri. |
-| `POST` | `/integrations/telegram/link` | Dosen | Mengonfirmasi token penautan sekali pakai. |
-| `DELETE` | `/integrations/telegram/link` | Dosen | Mencabut penautan. |
-| `GET` | `/integrations/calendar/status` | Dosen | Membaca status kalender milik sendiri. |
-| `POST` | `/integrations/calendar/{provider}/authorize` | Dosen | Memulai OAuth melalui backend. |
-| `DELETE` | `/integrations/calendar/{provider}` | Dosen | Mencabut koneksi dan token. |
-| `GET` | `/admin/integrations/summary` | Admin | Membaca jumlah koneksi dan kegagalan tanpa mengambil token provider. |
+| `GET` | `/lecturers?query=` | Dosen/Admin | Mencari dosen berdasarkan nama atau kode. |
+| `GET` | `/availability?from=&to=&lecturer_ids=` | Dosen/Admin | Membaca availability pada rentang tertentu. |
+| `PUT` | `/availability/me/slots` | Dosen | Menyimpan availability milik sendiri. |
+| `GET` | `/meetings` | Dosen/Admin | Membaca meeting yang boleh dilihat pengguna. |
+| `POST` | `/meetings` | Dosen | Membuat meeting dan daftar peserta. |
+| `GET` | `/meetings/{id}` | Dosen terkait/Admin | Membaca detail dan progres respons. |
+| `PATCH` | `/meetings/{id}` | Pembuat | Mengubah meeting yang masih diizinkan. |
+| `POST` | `/meetings/{id}/responses/me` | Peserta | Menerima atau menolak undangan. |
+| `POST` | `/meetings/{id}/cancel` | Pembuat | Membatalkan meeting. |
+| `GET` | `/integrations/telegram/status` | Dosen | Membaca status tautan Telegram milik sendiri. |
+| `POST` | `/integrations/telegram/link` | Dosen | Mengonfirmasi token tautan sekali pakai. |
+| `DELETE` | `/integrations/telegram/link` | Dosen | Mencabut tautan Telegram. |
+| `GET` | `/admin/integrations/summary` | Admin | Membaca ringkasan integrasi tanpa data rahasia. |
 
-Endpoint Admin memakai permission eksplisit dan tidak menerima `lecturer_id` dari frontend untuk operasi yang seharusnya selalu memakai identitas session.
+Endpoint kepemilikan seperti `/availability/me` dan `/responses/me` memakai identitas session. Frontend tidak memilih user ID lain untuk operasi tersebut.
 
-Status koneksi kalender dan aturan availability merupakan resource terpisah. Endpoint availability dapat mengembalikan hasil perhitungan free/busy, tetapi tidak boleh mengubah atau menjadi tempat penyimpanan token/koneksi kalender.
+## Bentuk pembuatan meeting
 
-## Telegram
+```json
+{
+  "title": "Koordinasi Kurikulum",
+  "agenda": "Menyepakati pembagian pekerjaan dan tenggat berikutnya.",
+  "date": "2026-08-12",
+  "start_time": "09:00",
+  "end_time": "10:00",
+  "timezone": "Asia/Jakarta",
+  "location": "Ruang Rapat Fakultas",
+  "participant_ids": ["lecturer-02", "lecturer-03"]
+}
+```
 
-Satu bot Telegram melayani seluruh dosen. Backend harus:
+Backend mengambil nama dan email peserta dari direktori. Frontend tidak menjadi sumber kebenaran identitas dosen.
 
-- menyimpan token bot hanya pada secret manager/runtime backend;
-- menerima update melalui HTTPS webhook di production;
+## Kontrak respons undangan
+
+```json
+{
+  "response": "accepted",
+  "idempotency_key": "telegram-update-123456"
+}
+```
+
+Nilai `response` hanya `accepted` atau `declined`. Backend menetapkan `responded_at` dan menghitung ulang status meeting.
+
+## Integrasi satu bot Telegram
+
+Backend Telegram harus:
+
+- menggunakan satu token bot untuk seluruh dosen;
+- menerima update melalui webhook HTTPS pada production;
 - memvalidasi secret webhook;
-- memakai `update_id` sebagai kunci idempotensi;
-- memetakan `telegram_user_id` ke user kampus melalui token penautan sekali pakai;
-- menolak penautan Admin sebagai identitas dosen;
-- menggunakan callback data pendek yang mereferensikan action token di server, bukan menyimpan data sensitif di tombol;
-- mengirim semua perubahan melalui use case meeting/availability yang sama dengan website.
+- memakai `update_id` atau action token sebagai kunci idempotensi;
+- memetakan `telegram_user_id` ke user kampus melalui proses penautan;
+- menolak penautan Admin sebagai identitas peserta dosen;
+- tidak menaruh meeting ID mentah atau data sensitif dalam callback yang mudah dimanipulasi;
+- memanggil use case meeting/availability yang sama dengan website.
 
-Telegram menjelaskan bahwa Bot API adalah antarmuka HTTP, webhook dan `getUpdates` tidak dipakai bersamaan, dan `update_id` membantu mengabaikan update berulang. Acuan: [Telegram Bot API](https://core.telegram.org/bots/api).
+Rancangan lengkap terdapat pada [Arsitektur Bot Telegram](./08-ARSITEKTUR-BOT-TELEGRAM.md).
 
-## Google Calendar
+## Event internal yang disarankan
 
-Koneksi Google Calendar harus menggunakan OAuth pada backend. Secret dan refresh token tidak boleh berada di frontend. Untuk availability, backend cukup meminta data free/busy; judul agenda tidak perlu dibagikan kepada dosen lain.
+| Event | Pemicu | Konsumen |
+|---|---|---|
+| `meeting.created` | Meeting berhasil disimpan | Notification worker |
+| `meeting.updated` | Waktu, agenda, atau peserta berubah | Notification worker dan audit |
+| `invitation.response.recorded` | Peserta merespons | Meeting status handler dan notification worker |
+| `meeting.confirmed` | Aturan konfirmasi terpenuhi | Notification worker |
+| `meeting.cancelled` | Pembuat membatalkan | Notification worker |
+| `telegram.account.linked` | Penautan berhasil | Audit |
 
-Acuan resmi:
-
-- [OAuth 2.0 untuk aplikasi web server](https://developers.google.com/identity/protocols/oauth2/web-server)
-- [Google Calendar Freebusy Query](https://developers.google.com/workspace/calendar/api/v3/reference/freebusy/query)
-
-## Microsoft Calendar
-
-Microsoft Graph digunakan untuk membaca jadwal dan membuat event pada kalender dosen yang memberi izin. Backend menyimpan connection record per dosen dan memperbarui token menggunakan mekanisme provider.
-
-Acuan resmi:
-
-- [Microsoft Graph getSchedule](https://learn.microsoft.com/en-us/graph/api/calendar-getschedule?view=graph-rest-1.0)
-- [Outlook Calendar API overview](https://learn.microsoft.com/en-us/graph/outlook-calendar-concept-overview)
-
-## Aturan sinkronisasi kalender
-
-1. Meeting internal dibuat terlebih dahulu dan mendapatkan ID SiTa.
-2. Setelah status `confirmed`, backend menulis outbox `calendar.sync.requested`.
-3. Worker membuat event provider dan menyimpan pasangan `meeting_id`, `provider`, `provider_event_id`, dan `etag/change_key`.
-4. Perubahan waktu atau agenda membuat pekerjaan update, bukan event baru.
-5. Pembatalan meeting membatalkan event yang dibuat SiTa tanpa menghapus event kalender lain.
-6. Pencabutan koneksi menghapus token, tetapi tidak menghapus audit dan histori meeting internal.
-7. Kegagalan provider dicatat dan dapat dicoba ulang secara idempotent.
+Event internal disimpan melalui outbox pada transaksi yang sama dengan perubahan domain agar notifikasi tidak hilang saat Telegram sedang gagal.
 
 ## Error envelope
 
 ```json
 {
   "error": {
-    "code": "MEETING_CONFLICT",
-    "message": "Waktu meeting bertabrakan dengan kalender peserta.",
-    "detail": {
-      "participant_ids": ["lecturer-02"]
-    }
+    "code": "MEETING_NOT_PARTICIPANT",
+    "message": "Anda tidak terdaftar sebagai peserta meeting ini.",
+    "detail": {},
+    "request_id": "req_01H..."
   }
 }
 ```
 
-Pesan aman ditampilkan kepada pengguna. Detail internal, token, response provider mentah, dan stack trace hanya masuk log backend.
+Frontend dan bot hanya menampilkan pesan aman. Stack trace, token, dan response provider mentah masuk ke log backend.
+
+## Ekstensi kalender opsional
+
+Source M1 masih mempunyai UI serta service simulasi Google/Microsoft Calendar. Jika fitur ini dilanjutkan, OAuth, token, free/busy, dan sinkronisasi event harus dilakukan backend. Kontrak kalender tidak menjadi blocker untuk backend meeting, availability, atau Telegram.

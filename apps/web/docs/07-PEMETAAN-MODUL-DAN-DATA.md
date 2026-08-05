@@ -1,75 +1,91 @@
 # Pemetaan Modul dan Kepemilikan Data
 
-Dokumen ini mencegah website, bot Telegram, availability, dan kalender berkembang menjadi empat sistem yang menyimpan status sendiri-sendiri. Setiap data mempunyai satu pemilik dan dapat diakses melalui beberapa kanal.
+Dokumen ini memastikan website dan satu bot Telegram tidak berkembang menjadi dua sistem yang memiliki data berbeda.
 
 ## Prinsip utama
 
 ```text
-Website SiTa ---------+
-                     |
-Satu Bot Telegram ----+--> Backend SiTa --> Database SiTa
-                                      |
-                                      +--> Google Calendar per dosen
-                                      `--> Microsoft Calendar per dosen
+Dosen ----------------> Website SiTa -----+
+  |                                        |
+  `------------------> Bot Telegram -------+--> Backend SiTa --> Database SiTa
+
+Admin ----------------> Website SiTa -----+
 ```
 
-- Website dan Telegram adalah **kanal interaksi**.
-- Backend adalah **pemilik use case dan otorisasi**.
-- Database SiTa adalah **sumber kebenaran data internal**.
-- Kalender adalah **sumber busy/free eksternal** sekaligus tujuan sinkronisasi meeting confirmed.
-- Satu bot Telegram melayani seluruh dosen; identitas pengguna ditentukan dari hasil penautan, bukan dari bot yang berbeda.
+- Website dan Telegram adalah kanal interaksi.
+- Backend adalah pemilik use case, validasi, dan otorisasi.
+- Database SiTa adalah sumber kebenaran.
+- Bot Telegram tidak mempunyai database meeting atau availability sendiri.
+- Kalender eksternal, jika dipakai, berada di luar alur inti sebagai adapter opsional.
 
 ## Kepemilikan data
 
 | Data | Pemilik production | Modul frontend | Catatan |
 |---|---|---|---|
-| Identitas dan role | Identity backend | `features/auth` | Hanya Dosen dan Admin. |
-| Direktori dosen dan kode | Lecturer Directory backend | `mocks` pada M1, lalu client direktori | Kode dosen maksimal tiga karakter pada UI pencarian. |
-| Pola dan override availability | Availability backend | `features/availability` | Hanya pemilik yang boleh mengubah. |
-| Meeting dan agenda | Meeting backend | `features/meetings` | Dosen pembuat mengelola meeting miliknya. |
-| Peserta dan respons | Invitation/Meeting backend | `features/meetings` | Website dan bot mengubah record yang sama. |
-| Tautan akun Telegram | Telegram Integration backend | `features/integrations/telegram` | Satu akun dosen ditautkan ke satu identitas Telegram. |
-| Koneksi kalender | Calendar Integration backend | `features/integrations/calendar` | Terpisah dari availability dan tersimpan per dosen. |
-| Event kalender provider | Calendar worker/backend | Preview di `features/meetings` | ID event provider tidak menjadi ID meeting SiTa. |
-| Audit dan pekerjaan retry | Audit/Outbox backend | Admin hanya membaca ringkasan | Tidak disimpan oleh browser. |
+| Identitas dan role | Identity backend | `features/auth` | Role Dosen dan Admin. |
+| Direktori dosen | Lecturer Directory backend | fixture M1, lalu API | Nama, email, kode, program studi, status. |
+| Availability | Availability backend | `features/availability` | Hanya pemilik dapat mengubah. |
+| Meeting | Meeting backend | `features/meetings` | Pembuat mengelola meeting miliknya. |
+| Peserta dan respons | Meeting/Invitation backend | `features/meetings` | Website dan bot mengubah record yang sama. |
+| Tautan Telegram | Telegram Integration backend | `features/integrations/telegram` | Menghubungkan identitas kampus dan Telegram. |
+| Notifikasi dan pengingat | Notification/Outbox backend | Ditampilkan oleh web/bot | Dapat dicoba ulang. |
+| Audit | Audit backend | Admin membaca ringkasan | Tidak dapat diedit frontend. |
 
 ## Kemampuan setiap kanal
 
-| Kemampuan | Website dosen | Bot Telegram | Kalender | Admin web |
-|---|---:|---:|---:|---:|
-| Mengubah availability sendiri | Ya | Ya, terbatas dan terkonfirmasi | Tidak langsung | Tidak |
-| Membandingkan availability dosen | Ya | Ringkasan opsional | Sumber busy/free | Baca-saja |
-| Membuat meeting | Ya | Tindakan cepat opsional | Tidak | Tidak |
-| Menerima/menolak undangan | Ya | Ya | Tidak | Tidak |
-| Melihat agenda meeting | Ya | Ya | Setelah sinkronisasi | Ya, sesuai permission |
-| Menautkan akun Telegram | Ya | Memulai token tautan | Tidak | Monitoring |
-| Menautkan kalender pribadi | Ya | Tidak | OAuth provider | Monitoring status |
+| Kemampuan | Website Dosen | Bot Telegram | Website Admin |
+|---|---:|---:|---:|
+| Mengatur availability sendiri | Ya | Opsional, tindakan terbatas | Tidak |
+| Mencari availability dosen | Ya | Ringkasan opsional | Baca-saja |
+| Membuat meeting | Ya | Tidak pada tahap awal | Tidak |
+| Melihat meeting dan agenda | Ya | Ya | Ya, sesuai permission |
+| Menerima/menolak undangan | Ya | Ya | Tidak |
+| Melihat tracking respons | Ya | Ringkasan | Ya |
+| Mengelola tautan Telegram | Ya | Memulai proses tautan | Monitoring |
 
-## Alur availability dan kalender
+## Batas domain
 
-1. Dosen menyimpan pola atau override availability di SiTa.
-2. Dosen menautkan Google atau Microsoft Calendar melalui backend.
-3. Backend menyimpan connection record dan token terenkripsi per dosen.
-4. Saat pencarian waktu, backend meminta free/busy tanpa membagikan judul agenda pribadi.
-5. Backend menggabungkan busy kalender dengan aturan availability SiTa.
-6. Frontend hanya menerima slot tersedia/tidak tersedia dan jumlah dosen pada mode gabungan.
+### Auth
 
-Status koneksi kalender tidak boleh ditulis ke entity availability. Pemisahan ini sudah diterapkan pada frontend melalui `availability.repository.ts` dan `integrations/calendar/calendar.service.ts`.
+Menentukan identitas, session, role, dan permission. Auth tidak menghitung status meeting.
 
-## Alur meeting lintas kanal
+### Availability
 
-1. Dosen membuat meeting melalui website.
-2. Backend menyimpan meeting dan peserta dalam satu transaksi.
-3. Outbox menjadwalkan notifikasi Telegram.
-4. Peserta menerima atau menolak lewat website atau satu bot Telegram.
-5. Kedua kanal memanggil use case respons yang sama.
-6. Setelah aturan konfirmasi terpenuhi, meeting menjadi `confirmed`.
-7. Worker membuat atau memperbarui event pada kalender peserta yang telah memberi izin.
+Menyimpan pola dan perubahan waktu tersedia. Availability tidak menyimpan respons undangan.
 
-Bot tidak mempunyai database meeting sendiri. Kalender juga tidak menentukan status undangan internal SiTa.
+### Meeting
 
-## Batas frontend M1
+Menyimpan agenda, jadwal, peserta, respons, dan status. Meeting tidak mengirim Telegram secara langsung; meeting menulis event ke outbox.
 
-Pada M1, repository dan service demo memakai `localStorage` dengan key terpisah untuk meeting, availability, Telegram, dan koneksi kalender. Pemisahan key hanya mensimulasikan bounded context; ini bukan pengganti database dan backend production.
+### Telegram Integration
 
-Saat backend tersedia, komponen UI dipertahankan dan adapter demo diganti dengan adapter HTTP. Secret OAuth, token bot, refresh token, pemrosesan webhook, free/busy lintas dosen, dan sinkronisasi event tetap berada di backend.
+Menerjemahkan webhook atau callback menjadi command backend terautentikasi. Integrasi ini tidak memiliki aturan status meeting sendiri.
+
+### Admin
+
+Menyajikan monitoring lintas domain sesuai permission. Admin bukan pemilik data dosen.
+
+## Alur data meeting lintas kanal
+
+1. Dosen membuat meeting dari website.
+2. Backend menyimpan meeting dan peserta.
+3. Backend menulis `meeting.created` ke outbox.
+4. Worker mengirim undangan melalui satu bot Telegram.
+5. Peserta menekan Terima atau Tidak Bisa.
+6. Webhook memanggil use case respons backend.
+7. Backend menyimpan respons dan menghitung ulang status meeting.
+8. Website membaca status terbaru dari backend yang sama.
+
+## Pemetaan source M1
+
+| Area | Source utama |
+|---|---|
+| Router dan guard | `src/app/` |
+| Auth/RBAC | `src/features/auth/` dan `src/shared/config/access.ts` |
+| Availability | `src/features/availability/` |
+| Meeting dan undangan | `src/features/meetings/` |
+| Telegram | `src/features/integrations/telegram/` |
+| Admin | `src/features/admin/` |
+| Data demo | `src/mocks/` dan repository berbasis `localStorage` |
+
+Service kalender yang masih ada pada M1 adalah ekstensi demo dan tidak membaca kalender nyata. Secara folder service ini sudah dipisahkan, tetapi halaman availability masih memuatnya langsung dan beberapa UI meeting menampilkan preview kalender. Pada target production, kalender tidak menjadi dependency wajib untuk meeting, availability, atau Telegram; kegagalan kalender harus ditangani terpisah dari data inti.

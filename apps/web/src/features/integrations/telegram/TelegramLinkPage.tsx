@@ -11,7 +11,7 @@ import { Link, useLocation } from "react-router-dom";
 import { BrandLogo } from "../../../shared/components/BrandLogo";
 import { ErrorState } from "../../../shared/components/feedback";
 import { Badge, Button, Card } from "../../../shared/components/ui";
-import { isMockApi } from "../../../shared/config/product";
+import { isMockApi, telegramBotUrl } from "../../../shared/config/product";
 import type { TelegramLinkPreview } from "../../../shared/types/domain";
 import { useAuth } from "../../auth/AuthContext";
 import { telegramService } from "./telegram.service";
@@ -84,6 +84,27 @@ export function TelegramLinkPage() {
     }
   };
 
+  const verifyWithGoogle = async () => {
+    if (!preview || preview.tokenStatus !== "valid") return;
+    setSubmitting(true);
+    setError(null);
+    try {
+      if (isMockApi) {
+        const status = await telegramService.confirm(token);
+        setLinkedUsername(status.telegramUsername ?? preview.telegramUsername ?? null);
+        return;
+      }
+      window.location.assign(await telegramService.googleAuthorizationUrl(token));
+    } catch (caught) {
+      setError(
+        caught instanceof Error
+          ? caught.message
+          : "Verifikasi Google belum dapat dimulai.",
+      );
+      setSubmitting(false);
+    }
+  };
+
   return (
     <main className="min-h-screen bg-slate-50">
       <header className="border-t-[3px] border-primary bg-white shadow-sm">
@@ -104,7 +125,7 @@ export function TelegramLinkPage() {
             <p className="mt-6 text-xs font-extrabold uppercase tracking-[0.15em] text-red-200">FR-J8-02 · Sekali saja</p>
             <h1 className="mt-2 text-3xl font-black tracking-tight text-white">Tautkan akun Telegram</h1>
             <p className="mt-3 max-w-xl text-sm leading-6 text-slate-300">
-              Identitas selalu diverifikasi melalui akun kampus. Nama tampilan Telegram tidak pernah digunakan untuk menebak identitas dosen.
+              Kode dosen memilih kandidat akun. Google memverifikasi email dosen sebelum Telegram, website, dan kalender disatukan.
             </p>
           </div>
 
@@ -138,10 +159,35 @@ export function TelegramLinkPage() {
                 <p className="mt-4 rounded-xl bg-slate-100 p-4 text-xs leading-5 text-slate-600">
                   Minta tautan baru melalui bot. Jika akun sudah tertaut ke identitas lain, hubungi admin program studi.
                 </p>
+                <a
+                  href={telegramBotUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="button-primary mt-5 inline-flex"
+                >
+                  Buka Bot Telegram <ArrowRight size={16} />
+                </a>
               </div>
             )}
 
-            {!loading && !error && !linkedUsername && preview?.tokenStatus === "valid" && !user && (
+            {!loading && !error && !linkedUsername && preview?.tokenStatus === "valid" && preview.requiresGoogleVerification && (
+              <div>
+                <h2 className="text-xl font-black text-slate-950">Verifikasi kode dosen dengan Google</h2>
+                <p className="mt-2 text-sm leading-6 text-slate-600">
+                  Telegram <strong>@{preview.telegramUsername}</strong> akan ditautkan ke kandidat akun berikut. Pilih akun Google dengan email yang sama seperti data dosen SiTa.
+                </p>
+                <div className="mt-5 rounded-2xl border border-slate-200 bg-slate-50 p-4">
+                  <p className="text-xs font-bold uppercase tracking-[0.12em] text-primary">Kode dosen {preview.linkedLecturerCode}</p>
+                  <p className="mt-2 text-sm font-extrabold text-slate-950">{preview.linkedLecturerName}</p>
+                  <p className="mt-1 text-xs leading-5 text-slate-500">Kode saja tidak cukup untuk mengambil akun. Penautan baru selesai setelah email Google cocok.</p>
+                </div>
+                <Button className="mt-6" onClick={() => void verifyWithGoogle()} disabled={submitting}>
+                  {submitting ? "Membuka Google…" : "Verifikasi dengan Google"} <ArrowRight size={16} />
+                </Button>
+              </div>
+            )}
+
+            {!loading && !error && !linkedUsername && preview?.tokenStatus === "valid" && !preview.requiresGoogleVerification && !user && (
               <div>
                 <h2 className="text-xl font-black text-slate-950">Verifikasi akun kampus terlebih dahulu</h2>
                 <p className="mt-2 text-sm leading-6 text-slate-600">
@@ -158,7 +204,7 @@ export function TelegramLinkPage() {
               </div>
             )}
 
-            {!loading && !error && !linkedUsername && preview?.tokenStatus === "valid" && user?.role === "admin" && (
+            {!loading && !error && !linkedUsername && preview?.tokenStatus === "valid" && !preview.requiresGoogleVerification && user?.role === "admin" && (
               <div>
                 <AlertTriangle className="text-amber-600" size={36} aria-hidden="true" />
                 <h2 className="mt-4 text-xl font-black text-slate-950">Gunakan akun dosen</h2>
@@ -169,7 +215,7 @@ export function TelegramLinkPage() {
               </div>
             )}
 
-            {!loading && !error && !linkedUsername && preview?.tokenStatus === "valid" && user?.role === "lecturer" && (
+            {!loading && !error && !linkedUsername && preview?.tokenStatus === "valid" && !preview.requiresGoogleVerification && user?.role === "lecturer" && (
               <div>
                 <p className="text-sm leading-6 text-slate-600">
                   Tautkan Telegram <strong>@{preview.telegramUsername}</strong> dengan akun dosen <strong>{user.name}</strong>?

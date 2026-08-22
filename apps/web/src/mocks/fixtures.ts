@@ -20,6 +20,50 @@ export const mockAccounts: User[] = [
   },
 ];
 
+const additionalLecturerCodes = [
+  "DSD",
+  "DSE",
+  "DSF",
+  "DSG",
+  "DSH",
+  "DSI",
+  "DSJ",
+  "DSK",
+  "DSL",
+  "DSM",
+  "DSN",
+  "DSO",
+  "DSP",
+  "DSQ",
+  "DSR",
+  "DSS",
+] as const;
+
+const studyPrograms = [
+  "S1 Informatika",
+  "S1 Teknologi Informasi",
+  "S1 Rekayasa Perangkat Lunak",
+] as const;
+
+const additionalLecturers: ManagedUser[] = additionalLecturerCodes.map(
+  (lecturerCode, index) => {
+    const lecturerNumber = index + 5;
+    const paddedNumber = String(lecturerNumber).padStart(2, "0");
+    return {
+      id: `lecturer-${paddedNumber}`,
+      name: `Dosen ${paddedNumber}`,
+      email: `dosen${paddedNumber}@telkomuniversity.ac.id`,
+      role: "lecturer",
+      faculty,
+      studyProgram: studyPrograms[index % studyPrograms.length],
+      status: "active",
+      lecturerCode,
+      telegramLinked: lecturerNumber % 3 !== 0,
+      lastActiveAt: `2026-08-${String((index % 4) + 1).padStart(2, "0")}T${String(8 + (index % 8)).padStart(2, "0")}:00:00+07:00`,
+    };
+  },
+);
+
 export const mockUsers: ManagedUser[] = [
   {
     ...mockAccounts[0],
@@ -64,6 +108,7 @@ export const mockUsers: ManagedUser[] = [
     telegramLinked: true,
     lastActiveAt: "2026-07-29T11:00:00+07:00",
   },
+  ...additionalLecturers,
   {
     ...mockAccounts[1],
     status: "active",

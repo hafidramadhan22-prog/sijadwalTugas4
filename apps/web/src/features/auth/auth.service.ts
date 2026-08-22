@@ -1,7 +1,12 @@
-import { mockAccounts } from "../../mocks/fixtures";
+import { mockAccounts, mockUsers } from "../../mocks/fixtures";
 import { apiRequest, apiUrl, mockDelay, ServiceError } from "../../shared/api/client";
 import { authPaths, isMockApi } from "../../shared/config/product";
-import type { User, UserRole } from "../../shared/types/domain";
+import type {
+  TelegramLoginChallenge,
+  TelegramLoginChallengeStatus,
+  User,
+  UserRole,
+} from "../../shared/types/domain";
 
 export const MOCK_SESSION_KEY = "sijadwal.mock-session";
 
@@ -35,7 +40,7 @@ export const authService = {
   async getCurrentUser(): Promise<User | null> {
     if (!isMockApi) {
       try {
-        return await apiRequest<User>("/me");
+        return await apiRequest<User>("/me", { timeoutMs: 4_000 });
       } catch (caught) {
         if (caught instanceof ServiceError && caught.status === 401) return null;
         throw caught;
@@ -79,15 +84,102 @@ export const authService = {
 
   async signInAs(role: UserRole): Promise<User> {
     if (!isMockApi) {
-      throw new Error(
-        "Mock sign-in dinonaktifkan. Gunakan endpoint OAuth atau magic link backend.",
-      );
+      return apiRequest<User>("/auth/dev-login", {
+        method: "POST",
+        body: JSON.stringify({
+          email:
+            role === "admin"
+              ? "admin.demo@telkomuniversity.ac.id"
+              : "dosen.demo@telkomuniversity.ac.id",
+        }),
+      });
     }
     await mockDelay();
     const user = mockAccounts.find((account) => account.role === role);
     if (!user) throw new Error("Akun demo tidak tersedia.");
     window.localStorage.setItem(MOCK_SESSION_KEY, JSON.stringify(user));
     return user;
+  },
+
+  async signInWithEmail(email: string): Promise<User> {
+    if (!isMockApi) {
+      return apiRequest<User>("/auth/dev-login", {
+        method: "POST",
+        body: JSON.stringify({ email: email.trim().toLowerCase() }),
+      });
+    }
+    await mockDelay();
+    const normalizedEmail = email.trim().toLowerCase();
+    const user = mockUsers.find(
+      (account) =>
+        account.status === "active" &&
+        account.email.toLowerCase() === normalizedEmail,
+    );
+    if (!user) {
+      throw new Error(
+        "Email belum terdaftar. Pada production, akun dibuat dan diverifikasi oleh Admin SiTa.",
+      );
+    }
+    window.localStorage.setItem(MOCK_SESSION_KEY, JSON.stringify(user));
+    return user;
+  },
+
+  async startTelegramLogin(): Promise<TelegramLoginChallenge> {
+    if (isMockApi) {
+      await mockDelay();
+      return {
+        challengeId: "mock-telegram-challenge-0001",
+        browserToken: "mock-browser-token-0000000001",
+        otp: "123456",
+        telegramUrl: "https://t.me/sita_chatbot?start=login_demo",
+        status: "pending",
+        expiresAt: new Date(Date.now() + 5 * 60_000).toISOString(),
+        pollAfterMs: 2000,
+      };
+    }
+    return apiRequest<TelegramLoginChallenge>(authPaths.telegramChallenge, {
+      method: "POST",
+    });
+  },
+
+  async getTelegramLoginStatus(
+    challengeId: string,
+    browserToken: string,
+    signal?: AbortSignal,
+  ): Promise<TelegramLoginChallengeStatus> {
+    if (isMockApi) {
+      await mockDelay();
+      return {
+        challengeId,
+        status: "pending",
+        expiresAt: new Date(Date.now() + 5 * 60_000).toISOString(),
+      };
+    }
+    return apiRequest<TelegramLoginChallengeStatus>(
+      `${authPaths.telegramChallenge}/status`,
+      {
+        method: "POST",
+        body: JSON.stringify({ challengeId, browserToken }),
+        signal,
+      },
+    );
+  },
+
+  async completeTelegramLogin(
+    challengeId: string,
+    browserToken: string,
+  ): Promise<User> {
+    if (isMockApi) {
+      await mockDelay();
+      const user = mockAccounts.find((account) => account.role === "lecturer");
+      if (!user) throw new Error("Akun dosen demo tidak tersedia.");
+      window.localStorage.setItem(MOCK_SESSION_KEY, JSON.stringify(user));
+      return user;
+    }
+    return apiRequest<User>(`${authPaths.telegramChallenge}/complete`, {
+      method: "POST",
+      body: JSON.stringify({ challengeId, browserToken }),
+    });
   },
 
   async signOut(): Promise<void> {

@@ -4,6 +4,8 @@ import { calendarPaths, isMockApi } from "../../../shared/config/product";
 import { readStorage, writeStorage } from "../../../shared/lib/storage";
 import type {
   CalendarConnection,
+  CalendarEventsResult,
+  CalendarFreeBusyResult,
   CalendarProvider,
 } from "../../../shared/types/domain";
 
@@ -39,13 +41,21 @@ function requirePath(path: string, label: string): string {
 function seedCalendarConnections(): CalendarConnection[] {
   return mockUsers
     .filter((user) => user.role === "lecturer")
-    .map((user) => ({
-      lecturerId: user.id,
-      ...(seededConnections[user.id] ?? {
-        provider: null,
-        status: "not_connected" as const,
-      }),
-    }));
+    .map((user, index) => {
+      const generatedConnection: Omit<CalendarConnection, "lecturerId"> =
+        index % 4 === 0
+          ? { provider: null, status: "not_connected" }
+          : {
+              provider: index % 2 === 0 ? "google" : "microsoft",
+              status: "connected",
+              connectedAt: "2026-08-03T09:00:00+07:00",
+              lastSyncedAt: "2026-08-07T08:00:00+07:00",
+            };
+      return {
+        lecturerId: user.id,
+        ...(seededConnections[user.id] ?? generatedConnection),
+      };
+    });
 }
 
 function connectionStore(): CalendarConnection[] {
@@ -87,6 +97,43 @@ export const calendarService = {
         status: "not_connected",
       }
     );
+  },
+
+  async freeBusy(
+    lecturerId: string,
+    timeFrom: string,
+    timeTo: string,
+  ): Promise<CalendarFreeBusyResult> {
+    if (isMockApi) {
+      await mockDelay(20);
+      return { lecturerId, from: timeFrom, to: timeTo, busy: [] };
+    }
+    const path = requirePath(calendarPaths.freeBusy, "Free/busy kalender");
+    const query = new URLSearchParams({
+      from: timeFrom,
+      to: timeTo,
+      lecturerId,
+    });
+    return apiRequest<CalendarFreeBusyResult>(`${path}?${query.toString()}`);
+  },
+
+  async events(
+    timeFrom: string,
+    timeTo: string,
+  ): Promise<CalendarEventsResult> {
+    if (isMockApi) {
+      await mockDelay(20);
+      return {
+        lecturerId: "demo-lecturer",
+        from: timeFrom,
+        to: timeTo,
+        timezone: "Asia/Jakarta",
+        events: [],
+      };
+    }
+    const path = requirePath(calendarPaths.events, "Detail agenda kalender");
+    const query = new URLSearchParams({ from: timeFrom, to: timeTo });
+    return apiRequest<CalendarEventsResult>(`${path}?${query.toString()}`);
   },
 
   async connect(

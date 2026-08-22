@@ -15,6 +15,7 @@ export interface User {
   name: string;
   email: string;
   role: UserRole;
+  lecturerCode?: string;
   faculty?: string;
   studyProgram?: string;
   avatarUrl?: string;
@@ -27,6 +28,12 @@ export interface ManagedUser extends User {
   lecturerCode?: string;
   telegramLinked?: boolean;
   lastActiveAt?: string;
+}
+
+export interface Room {
+  id: string;
+  code: string;
+  name: string;
 }
 
 export type ParticipantResponse = "pending" | "accepted" | "declined";
@@ -95,6 +102,37 @@ export interface CalendarConnection {
   lastSyncedAt?: string;
 }
 
+export interface CalendarBusyInterval {
+  start: string;
+  end: string;
+}
+
+export interface CalendarFreeBusyResult {
+  lecturerId: string;
+  from: string;
+  to: string;
+  busy: CalendarBusyInterval[];
+}
+
+export interface CalendarEventDetail {
+  id: string;
+  title: string;
+  description: string;
+  location: string;
+  start: string;
+  end: string;
+  allDay: boolean;
+  htmlLink?: string;
+}
+
+export interface CalendarEventsResult {
+  lecturerId: string;
+  from: string;
+  to: string;
+  timezone: "Asia/Jakarta";
+  events: CalendarEventDetail[];
+}
+
 export interface LecturerAvailability {
   lecturerId: string;
   lecturerName: string;
@@ -120,6 +158,7 @@ export interface TelegramLinkPreview {
   telegramUsername?: string;
   linkedLecturerName?: string;
   linkedLecturerCode?: string;
+  requiresGoogleVerification?: boolean;
   message?: string;
 }
 
@@ -127,4 +166,31 @@ export interface TelegramAccountStatus {
   status: "not_linked" | "linked" | "revoked" | "error";
   telegramUsername?: string;
   linkedAt?: string;
+}
+
+export type TelegramLoginStatus =
+  | "pending"
+  | "awaiting_code"
+  | "awaiting_otp"
+  | "verified"
+  | "consumed"
+  | "expired"
+  | "cancelled";
+
+export interface TelegramLoginChallenge {
+  challengeId: string;
+  browserToken: string;
+  otp: string;
+  telegramUrl: string;
+  status: TelegramLoginStatus;
+  expiresAt: string;
+  pollAfterMs: number;
+}
+
+export interface TelegramLoginChallengeStatus {
+  challengeId: string;
+  status: TelegramLoginStatus;
+  expiresAt: string;
+  lecturerCode?: string;
+  lecturerName?: string;
 }

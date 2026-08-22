@@ -1,16 +1,18 @@
 import {
   CalendarCheck2,
   CalendarDays,
+  Database,
   Link2,
+  RefreshCw,
   Send,
   Users,
+  Workflow,
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { EventCard } from "../meetings/MeetingCards";
 import { EmptyState, ErrorState, LoadingSkeleton } from "../../shared/components/feedback";
 import { Badge, Button, Card, PageHeader } from "../../shared/components/ui";
-import { mockUsers } from "../../mocks/fixtures";
 import { availabilityService } from "../availability/availability.repository";
 import { calendarService } from "../integrations/calendar/calendar.service";
 import { eventsService } from "../meetings/meeting.repository";
@@ -18,7 +20,21 @@ import type {
   AcademicEvent,
   CalendarConnection,
   LecturerAvailability,
+  ManagedUser,
 } from "../../shared/types/domain";
+import {
+  adminService,
+  type IntegrationSummary,
+  type SheetSyncStatus,
+} from "./admin.service";
+
+function useAdminUsers() {
+  const [users, setUsers] = useState<ManagedUser[]>([]);
+  useEffect(() => {
+    void adminService.listUsers().then(setUsers);
+  }, []);
+  return users;
+}
 
 function useAllEvents() {
   const [events, setEvents] = useState<AcademicEvent[]>([]);
@@ -56,7 +72,7 @@ function Stat({ label, value, icon: Icon }: { label: string; value: number; icon
 
 export function AdminDashboardPage() {
   const { events, loading, error, reload } = useAllEvents();
-  const lecturers = mockUsers.filter((user) => user.role === "lecturer");
+  const lecturers = useAdminUsers().filter((user) => user.role === "lecturer");
 
   return (
     <div className="space-y-7">
@@ -74,8 +90,8 @@ export function AdminDashboardPage() {
       </div>
       <section>
         <div className="mb-4 flex items-center justify-between gap-4">
-          <div><h2 className="text-xl font-black text-slate-950">Aktivitas terbaru</h2><p className="mt-1 text-sm text-slate-500">Data demo dari event dosen.</p></div>
-          <Badge tone="warning">Frontend only</Badge>
+          <div><h2 className="text-xl font-black text-slate-950">Aktivitas terbaru</h2><p className="mt-1 text-sm text-slate-500">Event terbaru dari dosen SiTa.</p></div>
+          <Badge tone="success">Data terpantau</Badge>
         </div>
         {loading ? <LoadingSkeleton rows={3} /> : error ? <ErrorState message={error} onRetry={() => void reload()} /> : (
           <div className="grid gap-4 lg:grid-cols-2">
@@ -144,7 +160,7 @@ export function AdminEventDetailPage() {
 }
 
 export function AdminUsersPage() {
-  const lecturers = mockUsers.filter((user) => user.role === "lecturer");
+  const lecturers = useAdminUsers().filter((user) => user.role === "lecturer");
   const [availabilityRows, setAvailabilityRows] = useState<LecturerAvailability[]>([]);
 
   useEffect(() => {
@@ -174,16 +190,46 @@ export function AdminUsersPage() {
 }
 
 export function AdminIntegrationsPage() {
-  const lecturers = mockUsers.filter((user) => user.role === "lecturer");
+  const lecturers = useAdminUsers().filter((user) => user.role === "lecturer");
   const [calendarConnections, setCalendarConnections] = useState<
     CalendarConnection[]
   >([]);
+  const [summary, setSummary] = useState<IntegrationSummary | null>(null);
+  const [sheetStatus, setSheetStatus] = useState<SheetSyncStatus | null>(null);
+  const [syncingSheet, setSyncingSheet] = useState(false);
+  const [sheetNotice, setSheetNotice] = useState<string | null>(null);
 
   useEffect(() => {
     void calendarService.list().then(setCalendarConnections);
+    void adminService.integrationSummary().then((value) => {
+      setSummary(value);
+      setSheetStatus(value.googleSheets);
+    });
   }, []);
 
-  const telegramLinked = lecturers.filter((user) => user.telegramLinked).length;
+  const syncGoogleSheet = async () => {
+    setSyncingSheet(true);
+    setSheetNotice(null);
+    try {
+      const result = await adminService.syncGoogleSheets();
+      const refreshed = await adminService.integrationSummary();
+      setSummary(refreshed);
+      setSheetStatus(refreshed.googleSheets);
+      const lecturers = result.counts.lecturers;
+      const rooms = result.counts.rooms;
+      setSheetNotice(
+        `Sinkronisasi selesai: ${lecturers?.sourceRows ?? 0} dosen dan ${rooms?.sourceRows ?? 0} ruang dibaca.`,
+      );
+    } catch (caught) {
+      setSheetNotice(caught instanceof Error ? caught.message : "Google Sheet belum dapat disinkronkan.");
+    } finally {
+      setSyncingSheet(false);
+    }
+  };
+
+  const telegramLinked =
+    summary?.telegram.linkedAccounts ??
+    lecturers.filter((user) => user.telegramLinked).length;
   const calendarLinked = calendarConnections.filter(
     (connection) => connection.status === "connected",
   ).length;
@@ -194,14 +240,56 @@ export function AdminIntegrationsPage() {
       <div className="grid gap-5 lg:grid-cols-2">
         <Card>
           <span className="grid h-12 w-12 place-items-center rounded-2xl bg-blue-50 text-blue-700"><Send size={21} /></span>
-          <div className="mt-5 flex items-center justify-between gap-3"><h2 className="text-lg font-black text-slate-950">Bot Telegram SiTa</h2><Badge tone="success">{telegramLinked}/{lecturers.length} dosen demo</Badge></div>
-          <p className="mt-3 text-sm leading-6 text-slate-600">Satu bot menjadi kanal pendamping website untuk undangan, respons, pengingat, dan pembaruan availability. Bot tidak memiliki database jadwal terpisah.</p>
+          <div className="mt-5 flex items-center justify-between gap-3"><h2 className="text-lg font-black text-slate-950">Bot Telegram SiTa</h2><Badge tone={summary?.telegram.configured ? "success" : "warning"}>{telegramLinked}/{lecturers.length} dosen</Badge></div>
+          <p className="mt-3 text-sm leading-6 text-slate-600">Satu bot Telegram menjadi kanal pendamping untuk undangan, respons, pengingat, dan pembaruan availability. Tidak ada chatbot di website dan bot tidak memiliki database jadwal terpisah.</p>
         </Card>
         <Card>
           <span className="grid h-12 w-12 place-items-center rounded-2xl bg-primary-soft text-primary"><Link2 size={21} /></span>
-          <div className="mt-5 flex items-center justify-between gap-3"><h2 className="text-lg font-black text-slate-950">Google / Microsoft Calendar</h2><Badge tone={calendarLinked > 0 ? "info" : "warning"}>{calendarLinked}/{lecturers.length} simulasi</Badge></div>
-          <p className="mt-3 text-sm leading-6 text-slate-600">Kalender pribadi menjadi sumber status sibuk dan tujuan meeting yang sudah dikonfirmasi. Koneksi pada demo hanya status visual; OAuth dan sinkronisasi sebenarnya tetap dilakukan backend.</p>
+          <div className="mt-5 flex items-center justify-between gap-3"><h2 className="text-lg font-black text-slate-950">Google / Microsoft Calendar</h2><Badge tone={calendarLinked > 0 ? "info" : "warning"}>{calendarLinked}/{lecturers.length} terhubung</Badge></div>
+          <p className="mt-3 text-sm leading-6 text-slate-600">Kalender pribadi menjadi sumber status sibuk dan tujuan meeting yang sudah dikonfirmasi. Mode API menjalankan OAuth dan sinkronisasi melalui backend; mode mock hanya menampilkan simulasi.</p>
           <div className="mt-5 flex flex-wrap gap-3"><Button disabled>Google Calendar</Button><Button variant="secondary" disabled>Microsoft Calendar</Button></div>
+        </Card>
+        <Card>
+          <span className="grid h-12 w-12 place-items-center rounded-2xl bg-violet-50 text-violet-700"><Workflow size={21} /></span>
+          <div className="mt-5 flex items-center justify-between gap-3">
+            <h2 className="text-lg font-black text-slate-950">Hermes / MCP</h2>
+            <Badge tone={summary?.mcp.hermesServiceConfigured ? "success" : "warning"}>
+              {summary?.mcp.hermesServiceConfigured ? "Actor Telegram aktif" : "Belum dikonfigurasi"}
+            </Badge>
+          </div>
+          <p className="mt-3 text-sm leading-6 text-slate-600">
+            Hermes memakai Telegram ID yang sudah tertaut untuk memperoleh token actor singkat. MCP dan REST API tetap menjalankan permission dosen yang sama dengan website.
+          </p>
+          <p className="mt-4 text-xs font-bold uppercase tracking-[0.12em] text-slate-500">
+            {summary?.mcp.transport ?? "stdio"} · {summary?.mcp.actorMode === "telegram-token" ? "actor dari Telegram" : summary?.mcp.actorMode === "local-static" ? "fallback development" : "actor dinonaktifkan"}
+          </p>
+        </Card>
+        <Card>
+          <span className="grid h-12 w-12 place-items-center rounded-2xl bg-emerald-50 text-emerald-700"><Database size={21} /></span>
+          <div className="mt-5 flex items-center justify-between gap-3">
+            <h2 className="text-lg font-black text-slate-950">Master data Google Sheet</h2>
+            <Badge tone={sheetStatus?.status === "ready" ? "success" : sheetStatus?.status === "failed" ? "error" : "warning"}>
+              {sheetStatus?.status === "ready" ? "Tersinkron" : sheetStatus?.status === "failed" ? "Gagal" : "Belum sinkron"}
+            </Badge>
+          </div>
+          <p className="mt-3 text-sm leading-6 text-slate-600">
+            Data dosen dan ruangan dibaca dari workbook yang sama untuk website dan bot. Meeting, respons, availability, serta token tetap disimpan di database SiTa.
+          </p>
+          <div className="mt-4 grid grid-cols-2 gap-3 rounded-xl bg-slate-50 p-3 text-sm">
+            <div><p className="text-xs font-bold uppercase text-slate-400">Dosen sumber</p><p className="mt-1 font-black text-slate-900">{sheetStatus?.counts.lecturers?.sourceRows ?? 0}</p></div>
+            <div><p className="text-xs font-bold uppercase text-slate-400">Ruangan sumber</p><p className="mt-1 font-black text-slate-900">{sheetStatus?.counts.rooms?.sourceRows ?? 0}</p></div>
+          </div>
+          <p className="mt-3 text-xs text-slate-500">
+            {sheetStatus?.lastSuccessAt
+              ? `Terakhir berhasil ${new Date(sheetStatus.lastSuccessAt).toLocaleString("id-ID")}`
+              : "Belum pernah berhasil disinkronkan."}
+          </p>
+          {sheetStatus?.lastError && <p className="mt-2 text-xs font-semibold text-red-700" role="alert">{sheetStatus.lastError}</p>}
+          {sheetNotice && <p className="mt-2 text-xs font-semibold text-slate-700" role="status">{sheetNotice}</p>}
+          <Button className="mt-5" disabled={!sheetStatus?.configured || syncingSheet} onClick={() => void syncGoogleSheet()}>
+            <RefreshCw size={17} className={syncingSheet ? "animate-spin" : ""} />
+            {syncingSheet ? "Menyinkronkan…" : "Sinkronkan Sekarang"}
+          </Button>
         </Card>
       </div>
     </div>

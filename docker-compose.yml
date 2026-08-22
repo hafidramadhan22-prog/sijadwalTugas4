@@ -2,13 +2,40 @@
 services:
   postgres:
     image: postgres:16
-    env_file: .env
+    env_file:
+      - path: .env
+        required: false
     environment:
       POSTGRES_USER: ${POSTGRES_USER}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
       POSTGRES_DB: ${POSTGRES_DB}
     ports: ["5432:5432"]
     volumes: ["./postgres-data:/var/lib/postgresql/data"]
+
+  api:
+    build: ./apps/api
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      SITA_DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
+      SITA_ALLOWED_ORIGINS: http://localhost:5173
+    ports: ["8000:8000"]
+    depends_on: [postgres]
+
+  mcp:
+    build: ./apps/api
+    command: ["python", "-m", "app.mcp_server"]
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      SITA_DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
+      SITA_MCP_TRANSPORT: streamable-http
+      SITA_MCP_HOST: 0.0.0.0
+      SITA_MCP_PORT: 8001
+    ports: ["127.0.0.1:8001:8001"]
+    depends_on: [postgres]
 
   n8n:
     image: n8nio/n8n:latest
@@ -18,11 +45,10 @@ services:
       - GENERIC_TIMEZONE=Asia/Jakarta
     volumes: ["./.n8n:/home/node/.n8n"]
     depends_on: [postgres]
+    profiles: ["legacy-n8n"]
 
   # Ollama — jalankan native di laptop dev kalau RAM mepet; service ini untuk server.
   # ollama:
   #   image: ollama/ollama:latest
   #   ports: ["11434:11434"]
   #   volumes: ["./ollama-data:/root/.ollama"]
-
-  # apps/api & apps/solver: tambahkan setelah M0 scaffold (lihat README masing-masing)

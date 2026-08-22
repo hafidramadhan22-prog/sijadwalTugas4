@@ -25,7 +25,7 @@ apps/web/
 |   |   |   `-- availability.repository.ts
 |   |   |-- integrations/
 |   |   |   |-- calendar/
-|   |   |   |   `-- calendar.service.ts # Ekstensi kalender opsional pada demo
+|   |   |   |   `-- calendar.service.ts # Adapter kalender mock/API
 |   |   |   `-- telegram/
 |   |   |       |-- TelegramLinkPage.tsx
 |   |   |       `-- telegram.service.ts  # Satu bot untuk seluruh dosen
@@ -69,8 +69,8 @@ Setiap folder mewakili kemampuan pengguna, bukan jenis file teknis. Komponen, ha
 - `availability`: jadwal tersedia dosen, gabungan beberapa dosen, rentang tanggal, dan durasi.
 - `meetings`: membuat meeting, peserta, undangan, respons, tracking status, dan presentasi detail meeting.
 - `integrations/telegram`: penautan satu akun dosen ke satu bot Telegram SiTa.
-- `integrations/calendar`: service simulasi kalender. Foldernya sudah terpisah, tetapi pada M1 masih dipanggil langsung oleh halaman availability dan beberapa UI lain.
-- `profile`: identitas dosen dan akses penautan Telegram; UI kalender yang ada tetap berstatus simulasi opsional.
+- `integrations/calendar`: adapter mock dan client endpoint Google/Microsoft Calendar backend.
+- `profile`: identitas dosen, penautan Telegram, serta koneksi Google atau Microsoft Teams Calendar.
 - `admin`: tampilan baca/monitoring untuk seluruh data yang memang diizinkan.
 - `public`: halaman yang tidak membutuhkan session.
 

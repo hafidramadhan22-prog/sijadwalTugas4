@@ -1,6 +1,6 @@
 import { CalendarDays, Link2, Send } from "lucide-react";
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { useLocation } from "react-router-dom";
 import { Toast } from "../../shared/components/feedback";
 import { Badge, Button, Card, PageHeader } from "../../shared/components/ui";
 import type {
@@ -11,9 +11,11 @@ import type {
 import { useAuth } from "../auth/AuthContext";
 import { calendarService } from "../integrations/calendar/calendar.service";
 import { telegramService } from "../integrations/telegram/telegram.service";
+import { isMockApi, telegramBotUrl } from "../../shared/config/product";
 
 export function LecturerProfilePage() {
   const { user } = useAuth();
+  const location = useLocation();
   const [telegram, setTelegram] = useState<TelegramAccountStatus>({ status: "not_linked" });
   const [calendar, setCalendar] = useState<CalendarConnection | null>(null);
   const [calendarNotice, setCalendarNotice] = useState<string | null>(null);
@@ -23,12 +25,40 @@ export function LecturerProfilePage() {
     if (user) void calendarService.getStatus(user.id).then(setCalendar);
   }, [user]);
 
+  useEffect(() => {
+    const params = new URLSearchParams(location.search);
+    const result = params.get("calendar");
+    if (params.get("telegram") === "linked" && result === "connected") {
+      setCalendarNotice("Akun berhasil dibuat dari Telegram. Telegram, website SiTa, dan Google Calendar kini memakai identitas dosen yang sama.");
+      void telegramService.getStatus().then(setTelegram);
+      if (user) void calendarService.getStatus(user.id).then(setCalendar);
+    } else if (result === "connected") {
+      setCalendarNotice("Google Calendar berhasil ditautkan dan siap membaca free/busy serta menerima event SiTa.");
+    } else if (result === "denied") {
+      setCalendarNotice("Penautan Google Calendar dibatalkan. Tidak ada token yang disimpan.");
+    } else if (result === "microsoft-connected") {
+      setCalendarNotice("Microsoft Teams Calendar berhasil ditautkan. Event SiTa akan tampil di kalender Microsoft 365 dan pembuat event memperoleh tautan Teams.");
+    } else if (result === "microsoft-denied") {
+      setCalendarNotice("Penautan Microsoft Teams Calendar dibatalkan. Tidak ada token yang disimpan.");
+    }
+  }, [location.search, user]);
+
   const connectCalendar = async (provider: CalendarProvider) => {
     if (!user) return;
-    setCalendar(await calendarService.connect(user.id, provider));
-    setCalendarNotice(
-      `${provider === "google" ? "Google" : "Microsoft"} Calendar ditandai terhubung pada simulasi frontend. Belum ada kalender asli yang dibaca.`,
-    );
+    try {
+      setCalendar(await calendarService.connect(user.id, provider));
+      if (isMockApi) {
+        setCalendarNotice(
+          `${provider === "google" ? "Google Calendar" : "Microsoft Teams Calendar"} ditandai terhubung pada simulasi frontend.`,
+        );
+      }
+    } catch (caught) {
+      setCalendarNotice(
+        caught instanceof Error
+          ? caught.message
+          : "Kalender belum dapat ditautkan.",
+      );
+    }
   };
 
   return (
@@ -36,13 +66,17 @@ export function LecturerProfilePage() {
       <PageHeader
         eyebrow="Profil"
         title={user?.name ?? "Dosen"}
-        description="Identitas demo serta koneksi Telegram dan kalender SiTa."
+        description="Identitas akun serta koneksi Telegram dan kalender SiTa."
       />
       {calendarNotice && <Toast tone="info">{calendarNotice}</Toast>}
       <div className="grid gap-5 lg:grid-cols-2">
         <Card>
           <h2 className="font-black text-slate-950">Identitas</h2>
           <dl className="mt-5 space-y-4 text-sm">
+            <div>
+              <dt className="text-xs font-bold uppercase text-slate-400">Kode dosen</dt>
+              <dd className="mt-1 font-semibold text-slate-800">{user?.lecturerCode ?? "—"}</dd>
+            </div>
             <div>
               <dt className="text-xs font-bold uppercase text-slate-400">Email</dt>
               <dd className="mt-1 font-semibold text-slate-800">{user?.email}</dd>
@@ -62,7 +96,7 @@ export function LecturerProfilePage() {
             <div>
               <h2 className="font-black text-slate-950">Bot Telegram SiTa</h2>
               <p className="mt-1 text-sm text-slate-600">
-                Satu bot untuk undangan, respons, dan pengingat event.
+                Satu bot eksternal untuk undangan, respons, dan pengingat event. Website tidak menyediakan chatbot.
               </p>
             </div>
           </div>
@@ -74,18 +108,18 @@ export function LecturerProfilePage() {
               </p>
             </div>
             <Badge tone={telegram.status === "linked" ? "success" : "warning"}>
-              {telegram.status === "linked" ? "Terhubung" : "Demo"}
+              {telegram.status === "linked" ? "Terhubung" : "Belum terhubung"}
             </Badge>
           </div>
           <div className="mt-5 flex flex-wrap items-center gap-3">
-            <Link to="/link/telegram?token=demo-link-valid">
+            <a href={telegramBotUrl} target="_blank" rel="noreferrer">
               <Button>
                 <Link2 size={16} aria-hidden="true" />
-                {telegram.status === "linked" ? "Kelola Tautan" : "Tautkan Telegram"}
+                {telegram.status === "linked" ? "Buka Bot Telegram" : "Mulai dari Bot Telegram"}
               </Button>
-            </Link>
+            </a>
             <span className="text-xs leading-5 text-slate-500">
-              Alur penautan dapat dicoba pada mode demo.
+              Di bot, ketik /daftar KODE. Google memverifikasi email sebelum akun otomatis terbaca di website.
             </span>
           </div>
         </Card>
@@ -98,10 +132,10 @@ export function LecturerProfilePage() {
               </span>
               <div>
                 <div className="flex flex-wrap items-center gap-2">
-                  <h2 className="font-black text-slate-950">Kalender Microsoft / Google</h2>
+                  <h2 className="font-black text-slate-950">Google / Microsoft Teams Calendar</h2>
                   <Badge tone={calendar?.status === "connected" ? "success" : "warning"}>
                     {calendar?.status === "connected"
-                      ? `${calendar.provider === "google" ? "Google" : "Microsoft"} · simulasi`
+                      ? `${calendar.provider === "google" ? "Google" : "Microsoft Teams"}${isMockApi ? " · simulasi" : " · terhubung"}`
                       : "Belum terhubung"}
                   </Badge>
                 </div>
@@ -116,13 +150,14 @@ export function LecturerProfilePage() {
                 <CalendarDays size={16} aria-hidden="true" /> Hubungkan Google Calendar
               </Button>
               <Button variant="secondary" onClick={() => void connectCalendar("microsoft")}>
-                Hubungkan Microsoft Calendar
+                Hubungkan Microsoft Teams Calendar
               </Button>
             </div>
           </div>
           <p className="mt-5 border-t border-slate-200 pt-4 text-xs leading-5 text-slate-500">
-            Tombol tetap ditampilkan untuk mendemonstrasikan alur. Tidak ada data kalender
-            yang dibaca atau dikirim dari frontend ini.
+            {isMockApi
+              ? "Mode demo tidak membaca atau mengirim data kalender asli."
+              : "OAuth dan token diproses backend. Frontend tidak pernah menerima access token atau refresh token kalender."}
           </p>
         </Card>
       </div>

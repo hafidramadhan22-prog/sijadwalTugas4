@@ -3,9 +3,14 @@ dist/
 __pycache__/
 *.pyc
 .venv/
+.ven/
 .env
+*.db
+*.sqlite
+*.sqlite3
 *.local
 .n8n/
 postgres-data/
 ollama-data/
 .DS_Store
+*.zip

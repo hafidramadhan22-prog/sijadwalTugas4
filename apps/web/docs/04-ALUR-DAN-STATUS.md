@@ -13,7 +13,7 @@
 
 Admin dapat melihat data yang sama dalam mode baca-saja. Availability manual merupakan sumber utama pada arsitektur inti.
 
-Pada source M1, halaman availability ikut memuat status koneksi kalender simulasi dan menampilkannya pada pilihan dosen. Kalender belum membaca agenda asli dan belum menentukan tersedia/tidak tersedia. Karena data kalender masih dimuat bersama data availability, kegagalan service kalender berpotensi membuat halaman ikut gagal. Hal ini adalah batas M1 yang harus dipisahkan sebelum production.
+Pada mode API, halaman availability memuat status koneksi kalender secara terpisah dari data inti. Heatmap gabungan memakai interval free/busy dan tidak membocorkan judul agenda dosen lain. Pemilik kalender dapat membuka detail agenda miliknya melalui endpoint terproteksi. Availability manual tetap dapat dipakai ketika kalender gagal atau belum terhubung.
 
 ## Alur membuat meeting pada M1
 
@@ -24,7 +24,7 @@ Pada source M1, halaman availability ikut memuat status koneksi kalender simulas
 5. Untuk membandingkan slot gabungan, dosen membuka halaman **Availability** melalui tautan yang tersedia lalu kembali ke form.
 6. Repository frontend memvalidasi input dasar dan menyimpan event serta peserta ke `localStorage` browser.
 7. Status awal menjadi `collecting_responses`.
-8. Tidak ada notifikasi Telegram atau sinkronisasi kalender yang benar-benar dikirim.
+8. Backend menambahkan pekerjaan notifikasi Telegram; ketika seluruh peserta menerima, outbox juga menjadwalkan sinkronisasi Google atau Microsoft Teams Calendar sesuai provider aktif tiap akun.
 
 Perbandingan heatmap peserta belum tertanam langsung di dalam form meeting. Integrasi tersebut dapat ditambahkan setelah alur dan kontrak availability production stabil.
 
@@ -78,7 +78,7 @@ sequenceDiagram
 
 Respons yang diberikan melalui Telegram harus langsung terlihat saat website memuat ulang data yang sama.
 
-Pada M1, respons website masih disimpan melalui repository demo di browser. Penautan Telegram hanya simulasi dan belum dapat mengubah respons meeting.
+Mode mock menyimpan respons di browser. Mode API menyimpan respons di database bersama; website dan Telegram menggunakan use case respons yang sama.
 
 ## Status meeting
 

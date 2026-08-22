@@ -13,6 +13,8 @@ SiTa adalah sistem informasi berbasis website untuk dosen Fakultas Informatika. 
 
 Setelah backend tersedia, satu bot Telegram SiTa menjadi kanal pendamping website untuk notifikasi, pengingat, melihat agenda, dan merespons undangan. Website dan bot tidak boleh menyimpan keadaan meeting yang berbeda.
 
+Bot tidak ditanam sebagai chatbot di website. Website hanya menampilkan status penautan, tombol menuju alur Telegram, dan data hasil tindakan bot yang sudah tersimpan pada backend.
+
 ## Masalah yang diselesaikan
 
 Tanpa SiTa, pencarian waktu dan konfirmasi meeting tersebar di percakapan pribadi atau grup. Pengguna sulit mengetahui siapa yang tersedia, siapa yang belum merespons, dan jadwal mana yang sudah final.
@@ -60,7 +62,16 @@ Admin tidak boleh mengubah availability, membuat keputusan respons, atau bertind
 | Undangan serta respons peserta | Ya |
 | Satu bot Telegram untuk seluruh dosen | Ya, setelah backend |
 | Google/Microsoft Calendar | Opsional setelah alur inti stabil |
-| Solver otomatis, AI, atau orkestrator percakapan | Tidak |
+| Hermes melalui bot Telegram dan MCP/API | Ya, sebagai adapter; bukan chatbot website |
+
+### Keputusan login
+
+SiTa tidak mewajibkan SSO kampus. Admin memprovisikan akun berdasarkan direktori
+dosen. Website membuat challenge dan OTP, bot mengikat challenge ke ID Telegram
+serta kode dosen, kemudian browser menukar status `verified` menjadi session
+cookie. Kode dosen bukan password; penautan pertama production perlu aktivasi
+Admin atau OTP email. Google dan Microsoft OAuth hanya memberi izin kalender
+setelah login tanpa mengubah `User.id`, role, atau data meeting.
 
 ## Istilah produk
 
@@ -88,7 +99,7 @@ Source M1 masih memakai nama teknis `AcademicEvent` pada beberapa tipe. Dokument
 
 ## Status saat ini
 
-M1 adalah demo frontend. Data disimpan lokal pada browser untuk mendemonstrasikan alur. Bot Telegram nyata, backend bersama, database production, dan autentikasi kampus belum aktif.
+Mode mock menyimpan data lokal pada browser untuk demonstrasi. Mode API memakai backend bersama untuk meeting, availability, Telegram, MCP, Google Calendar, dan Microsoft Teams Calendar. Registrasi Telegram-Google serta token actor Hermes sudah tersedia pada backend. Tersedia 20 dosen contoh agar pemilihan gabungan dan gradasi availability dapat diuji. Deployment production serta kredensial eksternal tetap memerlukan konfigurasi infrastruktur dan persetujuan kampus.
 
 ## Kriteria keberhasilan produk inti
 

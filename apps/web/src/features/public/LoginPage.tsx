@@ -4,6 +4,8 @@ import {
   CalendarPlus,
   CheckCircle2,
   Clock3,
+  KeyRound,
+  Mail,
   ShieldCheck,
   Users,
 } from "lucide-react";
@@ -15,7 +17,8 @@ import { roleHomeRoutes } from "../../shared/config/access";
 import { roleLabels } from "../../shared/config/product";
 import type { UserRole } from "../../shared/types/domain";
 import { useAuth } from "../auth/AuthContext";
-import { useState } from "react";
+import { authService } from "../auth/auth.service";
+import { useEffect, useState, type FormEvent } from "react";
 
 const roleDescriptions: Record<UserRole, string> = {
   lecturer: "Isi availability, buat event, tambahkan peserta, dan jawab undangan.",
@@ -34,11 +37,16 @@ function destinationForRole(returnTo: string, role: UserRole): string {
 }
 
 export function LoginPage() {
-  const { user, signInAs } = useAuth();
+  const { user, signInAs, signInWithEmail, completeTelegramLogin } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   const [loadingRole, setLoadingRole] = useState<UserRole | null>(null);
+  const [email, setEmail] = useState("dosen.demo@telkomuniversity.ac.id");
+  const [emailLoading, setEmailLoading] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+  const [telegramLoading, setTelegramLoading] = useState(false);
+  const [telegramChallenge, setTelegramChallenge] = useState<Awaited<ReturnType<typeof authService.startTelegramLogin>> | null>(null);
+  const [telegramStatus, setTelegramStatus] = useState("pending");
 
   const stateFrom = (location.state as { from?: unknown } | null)?.from;
   const returnTo = (() => {
@@ -52,6 +60,56 @@ export function LoginPage() {
     return "/";
   })();
 
+  useEffect(() => {
+    if (!telegramChallenge) return undefined;
+    let stopped = false;
+    let completing = false;
+    let timer: number | undefined;
+    const controller = new AbortController();
+
+    const poll = async () => {
+      try {
+        const result = await authService.getTelegramLoginStatus(
+          telegramChallenge.challengeId,
+          telegramChallenge.browserToken,
+          controller.signal,
+        );
+        if (stopped) return;
+        setTelegramStatus(result.status);
+        if (result.status === "verified" && !completing) {
+          completing = true;
+          const signedIn = await completeTelegramLogin(
+            telegramChallenge.challengeId,
+            telegramChallenge.browserToken,
+          );
+          if (!stopped) {
+            navigate(destinationForRole(returnTo, signedIn.role), { replace: true });
+          }
+          return;
+        }
+        if (["expired", "cancelled", "consumed"].includes(result.status)) {
+          setNotice(
+            result.status === "expired"
+              ? "Kode login sudah kedaluwarsa. Buat permintaan Telegram baru."
+              : "Permintaan login tidak dapat dilanjutkan. Buat permintaan baru.",
+          );
+          return;
+        }
+      } catch (caught) {
+        if (stopped || controller.signal.aborted) return;
+        setNotice(caught instanceof Error ? caught.message : "Status login Telegram belum dapat diperiksa.");
+      }
+      timer = window.setTimeout(poll, telegramChallenge.pollAfterMs);
+    };
+
+    timer = window.setTimeout(poll, 500);
+    return () => {
+      stopped = true;
+      controller.abort();
+      if (timer !== undefined) window.clearTimeout(timer);
+    };
+  }, [completeTelegramLogin, navigate, returnTo, telegramChallenge]);
+
   if (user) return <Navigate to={destinationForRole(returnTo, user.role)} replace />;
 
   const handleMockLogin = async (role: UserRole) => {
@@ -64,6 +122,35 @@ export function LoginPage() {
       setNotice(caught instanceof Error ? caught.message : "Akun demo belum dapat dibuka.");
     } finally {
       setLoadingRole(null);
+    }
+  };
+
+  const handleEmailLogin = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setEmailLoading(true);
+    setNotice(null);
+    try {
+      const signedIn = await signInWithEmail(email);
+      navigate(destinationForRole(returnTo, signedIn.role), { replace: true });
+    } catch (caught) {
+      setNotice(caught instanceof Error ? caught.message : "Akun belum dapat dibuka.");
+    } finally {
+      setEmailLoading(false);
+    }
+  };
+
+  const handleTelegramLogin = async () => {
+    setTelegramLoading(true);
+    setNotice(null);
+    try {
+      const challenge = await authService.startTelegramLogin();
+      setTelegramChallenge(challenge);
+      setTelegramStatus(challenge.status);
+      window.open(challenge.telegramUrl, "_blank", "noopener,noreferrer");
+    } catch (caught) {
+      setNotice(caught instanceof Error ? caught.message : "Login Telegram belum dapat dimulai.");
+    } finally {
+      setTelegramLoading(false);
     }
   };
 
@@ -117,14 +204,66 @@ export function LoginPage() {
               </div>
               <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-primary-soft text-primary"><Users size={20} /></span>
             </div>
-            <div className="mt-6 space-y-3">
+            {!telegramChallenge ? (
+              <button
+                type="button"
+                onClick={() => void handleTelegramLogin()}
+                disabled={telegramLoading}
+                className="mt-6 flex w-full items-center gap-3 rounded-2xl border border-blue-200 bg-blue-50 p-4 text-left transition hover:-translate-y-0.5 hover:border-blue-300 hover:shadow-md disabled:opacity-60"
+              >
+                <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-blue-700 text-white"><Users size={18} /></span>
+                <span className="min-w-0 flex-1">
+                  <span className="block text-sm font-black text-slate-950">{telegramLoading ? "Menyiapkan login Telegram…" : "Masuk otomatis melalui Telegram"}</span>
+                  <span className="mt-1 block text-xs leading-5 text-slate-600">Buka bot, masukkan kode dosen dan OTP, lalu website masuk otomatis.</span>
+                </span>
+                <ArrowRight size={17} className="shrink-0 text-blue-700" />
+              </button>
+            ) : (
+              <div className="mt-6 rounded-2xl border border-blue-200 bg-blue-50 p-4">
+                <p className="text-xs font-extrabold uppercase tracking-[0.12em] text-blue-800">OTP login Telegram</p>
+                <p className="mt-2 font-mono text-3xl font-black tracking-[0.3em] text-slate-950" aria-label={`OTP ${telegramChallenge.otp}`}>{telegramChallenge.otp}</p>
+                <p className="mt-2 text-xs leading-5 text-slate-600">Ketik OTP ini di bot. Status: <b>{telegramStatus.replaceAll("_", " ")}</b>.</p>
+                <div className="mt-3 flex flex-wrap gap-2">
+                  <a href={telegramChallenge.telegramUrl} target="_blank" rel="noreferrer" className="button-primary px-4 py-2 text-xs">Buka Bot Telegram <ArrowRight size={14} /></a>
+                  <button type="button" className="button-secondary px-4 py-2 text-xs" onClick={() => setTelegramChallenge(null)}>Batalkan</button>
+                </div>
+              </div>
+            )}
+            <form className="mt-6" onSubmit={(event) => void handleEmailLogin(event)} aria-label="Masuk dengan akun terdaftar">
+              <label htmlFor="login-email" className="text-xs font-bold text-slate-700">Email akun SiTa</label>
+              <div className="relative mt-2">
+                <Mail className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-slate-400" size={17} aria-hidden="true" />
+                <input
+                  id="login-email"
+                  className="input pl-11"
+                  type="email"
+                  value={email}
+                  onChange={(event) => setEmail(event.target.value)}
+                  placeholder="nama@telkomuniversity.ac.id"
+                  autoComplete="username webauthn"
+                  required
+                />
+              </div>
+              <button type="submit" className="button-primary mt-3 w-full" disabled={emailLoading || loadingRole !== null}>
+                <KeyRound size={17} aria-hidden="true" /> {emailLoading ? "Memeriksa akun…" : "Masuk dengan akun terdaftar"}
+              </button>
+              <p className="mt-2 text-[11px] leading-5 text-slate-500">Demo dapat memakai email yang sudah terdaftar. Production menggunakan akun yang diprovisikan Admin dan passkey, tanpa wajib SSO kampus.</p>
+            </form>
+
+            <div className="my-5 flex items-center gap-3" aria-hidden="true">
+              <span className="h-px flex-1 bg-slate-200" />
+              <span className="text-[10px] font-extrabold uppercase tracking-[0.12em] text-slate-400">Akses demo cepat</span>
+              <span className="h-px flex-1 bg-slate-200" />
+            </div>
+
+            <div className="space-y-3">
               {mockAccounts.map((account) => (
                 <button
                   key={account.id}
                   type="button"
                   className="group flex w-full items-center gap-3 rounded-2xl border border-slate-200 bg-white p-4 text-left transition hover:-translate-y-0.5 hover:border-red-200 hover:bg-red-50/40 hover:shadow-lg disabled:opacity-60"
                   onClick={() => void handleMockLogin(account.role)}
-                  disabled={loadingRole !== null}
+                  disabled={loadingRole !== null || emailLoading}
                 >
                   <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-slate-100 text-slate-700 transition group-hover:bg-primary group-hover:text-white">
                     {account.role === "lecturer" ? <CalendarCheck2 size={19} /> : <ShieldCheck size={19} />}
@@ -138,7 +277,7 @@ export function LoginPage() {
               ))}
             </div>
             {notice && <p className="mt-4 rounded-xl bg-red-50 p-3 text-sm font-semibold text-red-800" role="alert">{notice}</p>}
-            <p className="mt-5 flex items-start gap-2 text-[11px] leading-5 text-slate-500"><ShieldCheck className="mt-0.5 shrink-0 text-emerald-600" size={14} /> Semua data demo hanya tersimpan pada browser Anda.</p>
+            <p className="mt-5 flex items-start gap-2 text-[11px] leading-5 text-slate-500"><ShieldCheck className="mt-0.5 shrink-0 text-emerald-600" size={14} /> Email hanya mencari akun demo pada browser ini; tidak ada kode, password, atau pesan yang benar-benar dikirim.</p>
           </section>
         </div>
       </section>

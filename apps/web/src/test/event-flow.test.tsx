@@ -1,4 +1,4 @@
-import { screen, within } from "@testing-library/react";
+import { fireEvent, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { renderApp } from "./renderApp";
@@ -8,10 +8,13 @@ describe("alur event frontend", () => {
     const user = userEvent.setup();
     renderApp("/lecturer/profile", "lecturer");
 
-    const telegramLink = await screen.findByRole("link", { name: /Tautkan Telegram/i });
-    expect(telegramLink).toHaveAttribute("href", "/link/telegram?token=demo-link-valid");
+    const telegramLink = await screen.findByRole("link", { name: /Mulai dari Bot Telegram/i });
+    expect(telegramLink).toHaveAttribute(
+      "href",
+      "https://t.me/sita_chatbot",
+    );
     expect(screen.getByRole("button", { name: /Hubungkan Google Calendar/i })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /Hubungkan Microsoft Calendar/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Hubungkan Microsoft Teams Calendar/i })).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: /Hubungkan Google Calendar/i }));
     expect(await screen.findByText(/Google Calendar ditandai terhubung pada simulasi frontend/i)).toBeInTheDocument();
@@ -25,7 +28,7 @@ describe("alur event frontend", () => {
     await user.type(await screen.findByPlaceholderText(/Review progres SiTa/i), "Koordinasi Demo Baru");
     await user.type(screen.getByPlaceholderText(/Tuliskan tujuan/i), "Membahas agenda demo, progres tim, dan pekerjaan berikutnya.");
     await user.type(screen.getByPlaceholderText(/Ruang rapat/i), "Ruang Rapat Demo");
-    await user.type(screen.getByRole("textbox", { name: /Cari nama atau kode dosen/i }), "Dosen 02");
+    fireEvent.change(screen.getByRole("textbox", { name: /Cari nama atau kode dosen/i }), { target: { value: "Dosen 02" } });
     await user.click(screen.getByRole("button", { name: /Dosen 02/i }));
     await user.click(screen.getByRole("button", { name: /Buat & Undang 1 Peserta/i }));
 
@@ -36,23 +39,20 @@ describe("alur event frontend", () => {
   });
 
   it("memfilter peserta hanya berdasarkan nama atau kode dosen", async () => {
-    const user = userEvent.setup();
     renderApp("/lecturer/events/new", "lecturer");
 
     const search = await screen.findByRole("textbox", { name: /Cari nama atau kode dosen/i });
     expect(screen.queryByRole("button", { name: /Dosen 02/i })).not.toBeInTheDocument();
 
-    await user.type(search, "DSB");
+    fireEvent.change(search, { target: { value: "DSB" } });
     expect(screen.getByRole("button", { name: /Dosen 03.*DSB/i })).toBeInTheDocument();
     expect(await screen.findByText(/DSB.*pola jam tersedia/i)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Dosen 02/i })).not.toBeInTheDocument();
 
-    await user.clear(search);
-    await user.type(search, "DSB9");
+    fireEvent.change(search, { target: { value: "DSB9" } });
     expect(screen.getByText(/Dosen tidak ditemukan/i)).toBeInTheDocument();
 
-    await user.clear(search);
-    await user.type(search, "dosen 04");
+    fireEvent.change(search, { target: { value: "dosen 04" } });
     expect(screen.getByRole("button", { name: /Dosen 04.*DSC/i })).toBeInTheDocument();
     expect(screen.queryByLabelText(/Nama peserta tambahan/i)).not.toBeInTheDocument();
     expect(screen.queryByLabelText(/Email peserta tambahan/i)).not.toBeInTheDocument();

@@ -1,6 +1,10 @@
 import { mockUsers } from "../../mocks/fixtures";
-import { mockDelay } from "../../shared/api/client";
-import type { LecturerAvailability } from "../../shared/types/domain";
+import { apiRequest, mockDelay } from "../../shared/api/client";
+import { isMockApi } from "../../shared/config/product";
+import type {
+  CalendarBusyInterval,
+  LecturerAvailability,
+} from "../../shared/types/domain";
 import { readStorage, writeStorage } from "../../shared/lib/storage";
 
 export const AVAILABILITY_STORAGE_KEY = "sita.demo-availability-v2";
@@ -13,7 +17,17 @@ const seededHours: Record<string, Record<number, number[]>> = {
 };
 
 function recurringSlotsFor(lecturerId: string): string[] {
-  return Object.entries(seededHours[lecturerId] ?? {}).flatMap(([day, hours]) =>
+  const lecturerNumber = Number(lecturerId.match(/\d+/)?.[0] ?? 1);
+  const generatedHours = Object.fromEntries(
+    [1, 2, 3, 4, 5].map((day) => [
+      day,
+      [8, 9, 10, 11, 12, 13, 14, 15, 16].filter(
+        (hour) => (lecturerNumber * 5 + day * 3 + hour * 2) % 10 < 6,
+      ),
+    ]),
+  ) as Record<number, number[]>;
+
+  return Object.entries(seededHours[lecturerId] ?? generatedHours).flatMap(([day, hours]) =>
     hours.map((hour) => `${day}-${String(hour).padStart(2, "0")}`),
   );
 }
@@ -50,6 +64,24 @@ export function isLecturerAvailable(
   return true;
 }
 
+export function isCalendarSlotBusy(
+  busyIntervals: CalendarBusyInterval[],
+  date: string,
+  startTime: string,
+  endTime: string,
+): boolean {
+  const slotStart = new Date(`${date}T${startTime}:00+07:00`).getTime();
+  const slotEnd = new Date(`${date}T${endTime}:00+07:00`).getTime();
+  if (!Number.isFinite(slotStart) || !Number.isFinite(slotEnd) || slotEnd <= slotStart) {
+    return false;
+  }
+  return busyIntervals.some((interval) => {
+    const busyStart = new Date(interval.start).getTime();
+    const busyEnd = new Date(interval.end).getTime();
+    return Number.isFinite(busyStart) && Number.isFinite(busyEnd) && busyStart < slotEnd && busyEnd > slotStart;
+  });
+}
+
 function seedRows(): LecturerAvailability[] {
   return mockUsers
     .filter((user) => user.role === "lecturer")
@@ -82,6 +114,7 @@ function availabilityStore(): LecturerAvailability[] {
 
 export const availabilityService = {
   async list(): Promise<LecturerAvailability[]> {
+    if (!isMockApi) return apiRequest<LecturerAvailability[]>("/availability");
     await mockDelay();
     return availabilityStore();
   },
@@ -92,6 +125,12 @@ export const availabilityService = {
     startTime: string,
     endTime: string,
   ): Promise<LecturerAvailability[]> {
+    if (!isMockApi) {
+      return apiRequest<LecturerAvailability[]>("/availability/me/slots", {
+        method: "PUT",
+        body: JSON.stringify({ date, startTime, endTime }),
+      });
+    }
     await mockDelay(80);
     const rows = availabilityStore().map((row) => {
       if (row.lecturerId !== lecturerId) return row;

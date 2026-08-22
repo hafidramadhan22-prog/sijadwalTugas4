@@ -1,6 +1,6 @@
 # Roadmap Implementasi Website SiTa
 
-Roadmap mengikuti prioritas produk terbaru: selesaikan sistem informasi web, bangun backend bersama, lalu hubungkan satu bot Telegram. Kalender ditempatkan sebagai ekstensi opsional.
+Roadmap mengikuti implementasi terbaru: sistem informasi web, backend bersama, satu bot Telegram, jembatan actor Hermes/MCP, serta adapter Google Calendar dan Microsoft Teams Calendar telah tersedia untuk demo terintegrasi. Tahap berikutnya berfokus pada deployment bot/Hermes nyata, observability, autentikasi production, dan evaluasi izin kampus.
 
 ## M1 — Demo frontend
 
@@ -9,6 +9,7 @@ Status: tersedia dan dapat digunakan untuk demonstrasi.
 - dua role: Dosen dan Admin;
 - login demo dan route guard;
 - direktori dosen contoh;
+- 20 dosen contoh untuk menguji gabungan dan gradasi heatmap;
 - availability individual dan gabungan;
 - pencarian berdasarkan nama atau kode dosen;
 - rentang tanggal dan durasi slot hingga enam jam;
@@ -26,11 +27,12 @@ Kriteria selesai: seluruh route aktif, tidak ada menu utama yang menghasilkan 40
 - heatmap availability gabungan berada di halaman terpisah dari form pembuatan meeting;
 - `updatedAt` tersimpan pada model, tetapi belum ditampilkan pada tracking UI;
 - source dan route masih menggunakan istilah `Event`/`AcademicEvent`, sedangkan istilah produk adalah `Meeting`;
-- status meeting masih dihitung repository frontend karena backend belum tersedia.
+- mode mock masih menghitung status di repository frontend; mode API menghitungnya di backend.
 
 ## M2 — Backend inti dan database
 
-- autentikasi kampus dan session production;
+- provisioning akun oleh Admin, aktivasi identitas, passkey, fallback MFA, dan session production;
+- adapter SSO kampus hanya jika izin serta metadata IdP tersedia;
 - tabel User, LecturerProfile, AvailabilityRule, AvailabilityOverride, Meeting, MeetingParticipant, dan AuditLog;
 - API direktori, availability, meeting, dan respons;
 - RBAC serta ownership di backend;
@@ -51,6 +53,9 @@ Kriteria selesai: dua browser atau perangkat melihat meeting, availability, dan 
 - pengingat meeting;
 - idempotensi update dan audit;
 - status dari Telegram langsung terlihat di website.
+- challenge browser, kode dosen, dan OTP mengikat Telegram ID ke akun;
+- polling status dan endpoint complete membuat session website yang sama;
+- service token menukar Telegram ID tertaut menjadi actor token Hermes singkat.
 
 Kriteria selesai: respons melalui bot memperbarui record peserta yang sama dengan respons melalui website tanpa duplikasi.
 
@@ -66,11 +71,11 @@ Kriteria selesai: respons melalui bot memperbarui record peserta yang sama denga
 
 Kriteria selesai: kegagalan Telegram tidak menghilangkan data meeting dan dapat dipulihkan tanpa tindakan manual pada database.
 
-## M5 — Ekstensi kalender opsional
+## M5 — Ekstensi kalender opsional (Google dan Microsoft tersedia)
 
 Tahap ini dikerjakan hanya jika kembali menjadi prioritas:
 
-- OAuth Google atau Microsoft melalui backend;
+- OAuth Google dan Microsoft melalui backend sudah tersedia;
 - status koneksi per dosen;
 - free/busy sebagai input availability;
 - sinkronisasi meeting confirmed;

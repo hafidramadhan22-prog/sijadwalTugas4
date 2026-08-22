@@ -15,6 +15,8 @@ interface AuthContextValue {
   loading: boolean;
   loadError: string | null;
   signInAs: (role: UserRole) => Promise<User>;
+  signInWithEmail: (email: string) => Promise<User>;
+  completeTelegramLogin: (challengeId: string, browserToken: string) => Promise<User>;
   signOut: () => Promise<void>;
   refreshSession: () => Promise<void>;
 }
@@ -77,6 +79,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       loadError,
       signInAs: async (role) => {
         const signedIn = await authService.signInAs(role);
+        setUser(signedIn);
+        return signedIn;
+      },
+      signInWithEmail: async (email) => {
+        const signedIn = await authService.signInWithEmail(email);
+        setUser(signedIn);
+        return signedIn;
+      },
+      completeTelegramLogin: async (challengeId, browserToken) => {
+        const signedIn = await authService.completeTelegramLogin(
+          challengeId,
+          browserToken,
+        );
         setUser(signedIn);
         return signedIn;
       },

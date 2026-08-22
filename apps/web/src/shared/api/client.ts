@@ -26,19 +26,46 @@ export function apiUrl(path: string): string {
   return `${apiBaseUrl}${path}`;
 }
 
+interface ApiRequestOptions extends RequestInit {
+  timeoutMs?: number;
+}
+
 export async function apiRequest<T>(
   path: string,
-  options?: RequestInit,
+  options?: ApiRequestOptions,
 ): Promise<T> {
-  const response = await fetch(apiUrl(path), {
-    ...options,
-    credentials: options?.credentials ?? "include",
-    headers: {
-      "Content-Type": "application/json",
-      Accept: "application/json",
-      ...options?.headers,
-    },
-  });
+  const { timeoutMs = 10_000, signal: callerSignal, ...fetchOptions } = options ?? {};
+  const controller = new AbortController();
+  const timeoutId = globalThis.setTimeout(() => controller.abort(), timeoutMs);
+  const abortFromCaller = () => controller.abort();
+  callerSignal?.addEventListener("abort", abortFromCaller, { once: true });
+  let response: Response;
+
+  try {
+    response = await fetch(apiUrl(path), {
+      ...fetchOptions,
+      signal: controller.signal,
+      credentials: fetchOptions.credentials ?? "include",
+      headers: {
+        "Content-Type": "application/json",
+        Accept: "application/json",
+        ...fetchOptions.headers,
+      },
+    });
+  } catch {
+    const timedOut = controller.signal.aborted && !callerSignal?.aborted;
+    throw new ServiceError({
+      code: timedOut ? "API_TIMEOUT" : "API_UNREACHABLE",
+      message: timedOut
+        ? "Backend SiTa terlalu lama merespons. Pastikan API dan database berjalan."
+        : "Backend SiTa tidak dapat dihubungi. Pastikan API berjalan pada port 8000.",
+      detail: {},
+      status: 0,
+    });
+  } finally {
+    globalThis.clearTimeout(timeoutId);
+    callerSignal?.removeEventListener("abort", abortFromCaller);
+  }
 
   if (!response.ok) {
     const fallback: ApiErrorInfo = {

@@ -8,8 +8,12 @@ Dokumen ini memastikan website dan satu bot Telegram tidak berkembang menjadi du
 Dosen ----------------> Website SiTa -----+
   |                                        |
   `------------------> Bot Telegram -------+--> Backend SiTa --> Database SiTa
+                           |                       ^
+                           `--> Hermes/MCP --------'
 
 Admin ----------------> Website SiTa -----+
+
+Google Sheet (read-only) --> Importer master data --> Backend SiTa
 ```
 
 - Website dan Telegram adalah kanal interaksi.
@@ -24,10 +28,12 @@ Admin ----------------> Website SiTa -----+
 |---|---|---|---|
 | Identitas dan role | Identity backend | `features/auth` | Role Dosen dan Admin. |
 | Direktori dosen | Lecturer Directory backend | fixture M1, lalu API | Nama, email, kode, program studi, status. |
+| Master ruangan | Master Data backend | form meeting | Diimpor read-only dari Google Sheet. |
 | Availability | Availability backend | `features/availability` | Hanya pemilik dapat mengubah. |
 | Meeting | Meeting backend | `features/meetings` | Pembuat mengelola meeting miliknya. |
 | Peserta dan respons | Meeting/Invitation backend | `features/meetings` | Website dan bot mengubah record yang sama. |
 | Tautan Telegram | Telegram Integration backend | `features/integrations/telegram` | Menghubungkan identitas kampus dan Telegram. |
+| Token actor Hermes | Identity bridge backend | Tidak ada UI | Menghubungkan sesi Hermes ke user dari Telegram ID. |
 | Notifikasi dan pengingat | Notification/Outbox backend | Ditampilkan oleh web/bot | Dapat dicoba ulang. |
 | Audit | Audit backend | Admin membaca ringkasan | Tidak dapat diedit frontend. |
 
@@ -47,7 +53,7 @@ Admin ----------------> Website SiTa -----+
 
 ### Auth
 
-Menentukan identitas, session, role, dan permission. Auth tidak menghitung status meeting.
+Menentukan provisioning identitas, passkey/session, role, dan permission. SSO kampus bersifat adapter opsional. Auth tidak menghitung status meeting.
 
 ### Availability
 
@@ -59,11 +65,23 @@ Menyimpan agenda, jadwal, peserta, respons, dan status. Meeting tidak mengirim T
 
 ### Telegram Integration
 
-Menerjemahkan webhook atau callback menjadi command backend terautentikasi. Integrasi ini tidak memiliki aturan status meeting sendiri.
+Menerjemahkan webhook atau callback dari satu bot Telegram eksternal menjadi command backend terautentikasi. Website tidak mempunyai chatbot. Integrasi ini tidak memiliki aturan status meeting sendiri.
+
+### Hermes/MCP Bridge
+
+Menukar Telegram ID yang sudah tertaut menjadi token actor singkat. Hermes memakai
+token tersebut untuk MCP stdio per sesi atau Bearer REST API. Email, kode, dan
+role yang muncul dalam percakapan tidak dipercaya sebagai identitas.
 
 ### Admin
 
 Menyajikan monitoring lintas domain sesuai permission. Admin bukan pemilik data dosen.
+
+### Sinkronisasi master data
+
+Membaca tab dosen dan ruangan dari Google Sheet, memvalidasi kode/email unik,
+melakukan upsert idempotent, serta menyimpan status dan audit. Importer tidak
+menulis ke sheet dan tidak memindahkan transaksi meeting ke spreadsheet.
 
 ## Alur data meeting lintas kanal
 
@@ -88,4 +106,4 @@ Menyajikan monitoring lintas domain sesuai permission. Admin bukan pemilik data 
 | Admin | `src/features/admin/` |
 | Data demo | `src/mocks/` dan repository berbasis `localStorage` |
 
-Service kalender yang masih ada pada M1 adalah ekstensi demo dan tidak membaca kalender nyata. Secara folder service ini sudah dipisahkan, tetapi halaman availability masih memuatnya langsung dan beberapa UI meeting menampilkan preview kalender. Pada target production, kalender tidak menjadi dependency wajib untuk meeting, availability, atau Telegram; kegagalan kalender harus ditangani terpisah dari data inti.
+Service kalender memiliki adapter mock dan API. Pada mode API, Google OAuth, token terenkripsi, free/busy, revoke, dan sinkronisasi event berada di backend. Kalender tidak menjadi dependency wajib untuk meeting, availability manual, Telegram, atau MCP; kegagalan provider ditangani oleh outbox dan status sinkronisasi terpisah dari data inti.

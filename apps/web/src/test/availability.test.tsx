@@ -1,15 +1,112 @@
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { AvailabilityBoard } from "../features/availability/AvailabilityBoard";
+import { isCalendarSlotBusy } from "../features/availability/availability.repository";
+import { calendarService } from "../features/integrations/calendar/calendar.service";
 import { renderApp } from "./renderApp";
 
+afterEach(() => vi.restoreAllMocks());
+
+describe("jadwal sibuk kalender", () => {
+  it("mengubah waktu UTC dari Google Calendar ke slot WIB", () => {
+    const busy = [
+      {
+        start: "2026-08-21T03:30:00Z",
+        end: "2026-08-21T04:30:00Z",
+      },
+    ];
+
+    expect(isCalendarSlotBusy(busy, "2026-08-21", "10:00", "11:00")).toBe(true);
+    expect(isCalendarSlotBusy(busy, "2026-08-21", "11:00", "12:00")).toBe(true);
+    expect(isCalendarSlotBusy(busy, "2026-08-21", "09:00", "10:00")).toBe(false);
+    expect(isCalendarSlotBusy(busy, "2026-08-21", "12:00", "13:00")).toBe(false);
+  });
+
+  it("tidak menganggap acara 10.30 UTC sebagai acara 10.30 WIB", () => {
+    const busy = [
+      {
+        start: "2026-08-21T10:30:00Z",
+        end: "2026-08-21T11:30:00Z",
+      },
+    ];
+
+    expect(isCalendarSlotBusy(busy, "2026-08-21", "10:00", "12:00")).toBe(false);
+  });
+});
+
 describe("availability dosen", () => {
+  it("badge agenda pada mode gabungan membuka judul dan deskripsi kalender sendiri", async () => {
+    const user = userEvent.setup();
+    const current = new Date();
+    const date = [
+      current.getFullYear(),
+      String(current.getMonth() + 1).padStart(2, "0"),
+      String(current.getDate()).padStart(2, "0"),
+    ].join("-");
+    const eventStart = `${date}T08:15:00+07:00`;
+    const eventEnd = `${date}T08:45:00+07:00`;
+
+    vi.spyOn(calendarService, "freeBusy").mockImplementation(
+      async (lecturerId, timeFrom, timeTo) => ({
+        lecturerId,
+        from: timeFrom,
+        to: timeTo,
+        busy: [{ start: eventStart, end: eventEnd }],
+      }),
+    );
+    vi.spyOn(calendarService, "events").mockImplementation(
+      async (timeFrom, timeTo) => ({
+        lecturerId: "demo-lecturer",
+        from: timeFrom,
+        to: timeTo,
+        timezone: "Asia/Jakarta",
+        events: [{
+          id: "calendar-event-1",
+          title: "Rapat Kurikulum",
+          description: "Membahas revisi mata kuliah semester ganjil.",
+          location: "Ruang Rapat Fakultas",
+          start: eventStart,
+          end: eventEnd,
+          allDay: false,
+          htmlLink: "https://calendar.google.com/calendar/event?eid=demo",
+        }],
+      }),
+    );
+
+    render(
+      <AvailabilityBoard
+        rows={[{
+          lecturerId: "demo-lecturer",
+          lecturerName: "Dosen Demo",
+          lecturerEmail: "dosen.demo@telkomuniversity.ac.id",
+          lecturerCode: "DMD",
+          recurringAvailableSlots: [],
+          slotOverrides: {},
+          updatedAt: new Date().toISOString(),
+        }]}
+        calendarConnections={[{
+          lecturerId: "demo-lecturer",
+          provider: "google",
+          status: "connected",
+        }]}
+        editableLecturerId="demo-lecturer"
+      />,
+    );
+
+    await user.click(await screen.findByRole("button", { name: /Buka detail agenda Rapat Kurikulum/i }));
+
+    expect(screen.getByRole("dialog", { name: "Rapat Kurikulum" })).toBeInTheDocument();
+    expect(screen.getByText("Membahas revisi mata kuliah semester ganjil.")).toBeInTheDocument();
+    expect(screen.getByText("Ruang Rapat Fakultas")).toBeInTheDocument();
+  });
+
   it("Dosen dapat mengubah availability pada tanggal tertentu", async () => {
     const user = userEvent.setup();
     renderApp("/lecturer/availability", "lecturer");
 
     expect(await screen.findByText(/Cari dosen atau lihat gabungan/i)).toBeInTheDocument();
-    await user.click(screen.getByRole("tab", { name: /Dosen Demo.*DMD/i }));
+    await user.selectOptions(screen.getByRole("combobox", { name: /Lihat availability per dosen/i }), "demo-lecturer");
 
     const slot = screen.getAllByRole("button", { name: /Dosen Demo, .*: (tidak )?tersedia/i })[0];
     const previousValue = slot.getAttribute("aria-pressed");
@@ -28,13 +125,21 @@ describe("availability dosen", () => {
 
     const search = screen.getByRole("textbox", { name: /Cari availability dosen/i });
     await user.type(search, "DSA");
-    await user.click(screen.getByRole("checkbox", { name: /Gabungkan Dosen 02/i }));
+    await user.click(screen.getByRole("button", { name: /Gabungkan Dosen 02.*DSA/i }));
     await user.clear(search);
     await user.type(search, "DSB");
-    await user.click(screen.getByRole("checkbox", { name: /Gabungkan Dosen 03/i }));
+    await user.click(screen.getByRole("button", { name: /Gabungkan Dosen 03.*DSB/i }));
 
     expect(screen.getByText("2 dosen dipilih")).toBeInTheDocument();
     expect(screen.getAllByLabelText(/dari 2 dosen tersedia/i).length).toBeGreaterThan(0);
+  });
+
+  it("Gabungan memuat 20 dosen dalam selector ringkas dan skala heatmap", async () => {
+    renderApp("/lecturer/availability", "lecturer");
+
+    expect(await screen.findByText("20 dosen")).toBeInTheDocument();
+    expect(screen.getByLabelText(/Skala availability 0 sampai 20 dosen/i)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Gabungkan Dosen 20.*DSS/i })).toBeInTheDocument();
   });
 
   it("Rentang tanggal, jam, dan durasi slot dapat dikustom", async () => {
@@ -87,7 +192,7 @@ describe("availability dosen", () => {
     renderApp("/admin/availability", "admin");
 
     expect(await screen.findByRole("heading", { name: /Availability seluruh dosen/i })).toBeInTheDocument();
-    await user.click(screen.getByRole("tab", { name: /Dosen Demo.*DMD/i }));
+    await user.selectOptions(screen.getByRole("combobox", { name: /Lihat availability per dosen/i }), "demo-lecturer");
     expect(screen.queryByRole("button", { name: /Dosen Demo, .*: (tidak )?tersedia/i })).not.toBeInTheDocument();
     expect(screen.getAllByLabelText(/Dosen Demo, .*: (tidak )?tersedia/i).length).toBeGreaterThan(0);
   });

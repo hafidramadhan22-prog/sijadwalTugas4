@@ -16,28 +16,29 @@ features: auth, availability, meetings, admin, profile, integrations
    v
 repository atau service per feature
    |
-   +-- localStorage dan fixture untuk demo M1
-   `-- Backend API setelah integrasi production
+   +-- localStorage dan fixture jika VITE_USE_MOCK_API=true
+   `-- FastAPI jika VITE_USE_MOCK_API=false
 ```
 
-Frontend saat ini dapat mendemonstrasikan meeting, availability, undangan, dua role, penautan Telegram, dan status integrasi. Frontend belum menjadi sumber kebenaran production karena datanya masih berada di browser.
+Frontend dapat mendemonstrasikan meeting, availability, undangan, dua role, penautan Telegram, dan status integrasi. Backend `apps/api` kini menjadi sumber data bersama pada mode API, sedangkan penyimpanan browser dipertahankan khusus untuk demo mandiri.
 
-Pada implementasi M1, kalender belum sepenuhnya terisolasi. `AvailabilityPages.tsx` masih memuat `calendarService.list()` bersama data availability, `AvailabilityBoard.tsx` menampilkan status provider, dan halaman meeting menampilkan preview kalender. Seluruh fungsi tersebut hanya simulasi visual; tidak ada OAuth, pembacaan agenda, free/busy, atau sinkronisasi event nyata.
+Pada mode mock, koneksi kalender tetap berupa simulasi visual. Pada mode API, `calendarService` memulai OAuth Google di backend, membaca status koneksi, dan melakukan revoke. Backend menyediakan free/busy tanpa isi agenda serta menyinkronkan event meeting yang telah diterima seluruh peserta melalui outbox.
 
 ```mermaid
 flowchart LR
     UI[Halaman React M1] --> MR[Meeting Repository]
     UI --> AR[Availability Repository]
     UI --> TS[Telegram Link Service]
-    UI --> CS[Calendar Service Demo]
+    UI --> CS[Calendar Service Mock/API]
 
     MR --> LS[(localStorage)]
     AR --> LS
     TS --> LS
     CS --> LS
+    CS --> API[FastAPI Google OAuth]
 ```
 
-Coupling kalender tersebut adalah utang teknis M1. Targetnya, kegagalan atau penonaktifan kalender tidak boleh menghalangi meeting dan availability.
+Kalender tetap adapter opsional. Kegagalan atau penonaktifan Google/Microsoft Calendar tidak menghalangi meeting dan availability manual.
 
 ## Arsitektur target inti
 
@@ -48,7 +49,7 @@ flowchart LR
     A[Admin] --> WEB
 
     WEB --> API[Backend API SiTa]
-    BOT --> HOOK[Telegram Webhook]
+    BOT --> HOOK[Telegram Webhook dan Hermes Adapter]
     HOOK --> API
 
     API --> AUTH[Identity dan RBAC]
@@ -56,11 +57,13 @@ flowchart LR
     API --> AV[Availability]
     API --> MT[Meeting dan Undangan]
     API --> NT[Notification Service]
+    API --> CTX[Token Actor Hermes]
 
     AUTH --> DB[(Database SiTa)]
     DIR --> DB
     AV --> DB
     MT --> DB
+    CTX --> DB
     NT --> OUT[(Outbox)]
     OUT --> TG[Telegram Bot API]
 
@@ -92,16 +95,17 @@ Telegram adalah integrasi utama setelah backend. Kalender eksternal tetap dapat 
 
 | Modul | Tanggung jawab |
 |---|---|
-| Identity & Access | Login, session, role, permission, dan ownership. |
+| Identity & Access | Provisioning akun Admin, aktivasi identitas, passkey, session, role, permission, dan ownership. SSO kampus bersifat opsional. |
 | Lecturer Directory | Identitas dosen, email, kode maksimal tiga karakter, program studi, dan status aktif. |
 | Availability | Pola availability, perubahan per tanggal, pencarian rentang, dan hasil gabungan. |
 | Meeting | Judul, agenda, waktu, lokasi, pembuat, peserta, dan status meeting. |
 | Invitation | Respons peserta serta waktu respons. |
 | Telegram Integration | Penautan akun, webhook, command/callback, notifikasi, dan pengingat. |
+| Hermes/MCP Bridge | Memetakan Telegram ID tertaut menjadi token actor singkat untuk REST atau MCP. |
 | Notification & Outbox | Pengiriman pesan yang dapat dicoba ulang tanpa menduplikasi aksi. |
 | Audit | Jejak tindakan penting dari website dan Telegram. |
 
-Pada arsitektur target, Calendar Integration bukan dependensi wajib modul inti. Modul tersebut baru diaktifkan jika sinkronisasi kalender kembali masuk prioritas implementasi. Pernyataan ini merupakan target pemisahan, bukan kondisi penuh source M1 saat ini.
+Calendar Integration bukan dependensi wajib modul inti. Google Calendar dan Microsoft Teams Calendar tersedia sebagai adapter opsional.
 
 ## Entitas inti
 
@@ -114,6 +118,8 @@ Pada arsitektur target, Calendar Integration bukan dependensi wajib modul inti. 
 | `Meeting` | Data utama meeting dan statusnya. |
 | `MeetingParticipant` | Peserta meeting beserta respons. |
 | `TelegramAccountLink` | Pemetaan user kampus dengan akun Telegram. |
+| `TelegramLinkIntent` | Kandidat user yang dipilih oleh kode dosen pada token sekali pakai. |
+| `HermesActorToken` | Token singkat dan ter-hash untuk sesi Hermes milik satu dosen. |
 | `OutboxEvent` | Pekerjaan notifikasi atau pengingat yang menunggu dikirim. |
 | `AuditLog` | Catatan append-only tindakan penting. |
 
@@ -132,10 +138,17 @@ Pada arsitektur target, Calendar Integration bukan dependensi wajib modul inti. 
 - Dosen hanya dapat mengubah availability dan respons miliknya.
 - Admin bersifat monitoring untuk availability dan respons peserta.
 - Token bot serta secret webhook hanya berada di environment backend.
-- Token penautan Telegram sekali pakai, singkat masa berlakunya, dan tidak menyimpan data sensitif.
+- Challenge Telegram memakai token browser dan OTP terpisah, disimpan sebagai hash, singkat masa berlakunya, serta hanya dapat dikonsumsi sekali.
+- Hermes mendapatkan actor dari Telegram ID tertaut, bukan email atau role yang dikirim prompt.
 - Callback Telegram harus idempotent agar klik ulang tidak menghasilkan respons ganda.
 - Availability dosen lain tidak menampilkan isi agenda pribadi.
+- Website tidak memuat widget chatbot atau menyimpan percakapan bot; seluruh interaksi bot terjadi di Telegram.
 
-## Batas arsitektur M1
+## Status implementasi backend
 
-M1 hanya membuktikan alur frontend. `localStorage`, fixture, dan tombol simulasi tidak boleh dianggap kontrak database production. Ketika backend tersedia, UI tetap dipertahankan dan repository demo diganti dengan client API.
+`apps/api` telah menyediakan FastAPI, model SQLite/PostgreSQL, session cookie,
+RBAC Dosen/Admin, direktori 20 dosen, availability, meeting, respons, pembatalan,
+audit, outbox, webhook Telegram, challenge OTP, polling login, session web
+otomatis, token actor Hermes, server MCP, serta adapter Google dan Microsoft
+Calendar. `localStorage` dan fixture tetap khusus mode mock. Aktivasi nyata
+membutuhkan credential provider, URL HTTPS, dan hardening deployment production.

@@ -36,9 +36,8 @@ import {
   TextInput,
 } from "../../shared/components/ui";
 import { useAuth } from "../auth/AuthContext";
-import { mockUsers } from "../../mocks/fixtures";
 import { availabilityService } from "../availability/availability.repository";
-import { eventsService } from "./meeting.repository";
+import { eventsService, roomsService } from "./meeting.repository";
 import type {
   AcademicEvent,
   CalendarPreview,
@@ -46,6 +45,7 @@ import type {
   EventParticipant,
   LecturerAvailability,
   ManagedUser,
+  Room,
 } from "../../shared/types/domain";
 
 function calendarPreview(event: AcademicEvent): CalendarPreview {
@@ -201,10 +201,19 @@ interface EventFormState {
   location: string;
 }
 
+function tomorrowDate(): string {
+  const value = new Date();
+  value.setDate(value.getDate() + 1);
+  const year = value.getFullYear();
+  const month = String(value.getMonth() + 1).padStart(2, "0");
+  const day = String(value.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
+
 const initialEventForm: EventFormState = {
   title: "",
   agenda: "",
-  date: "2026-08-05",
+  date: tomorrowDate(),
   startTime: "09:00",
   endTime: "10:00",
   location: "",
@@ -217,12 +226,20 @@ export function NewLecturerEventPage() {
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [participantSearch, setParticipantSearch] = useState("");
   const [availabilityRows, setAvailabilityRows] = useState<LecturerAvailability[]>([]);
+  const [rooms, setRooms] = useState<Room[]>([]);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [submitting, setSubmitting] = useState(false);
 
-  const directory = mockUsers.filter(
-    (item): item is ManagedUser => item.role === "lecturer" && item.id !== user?.id,
-  );
+  const directory: ManagedUser[] = availabilityRows
+    .filter((item) => item.lecturerId !== user?.id)
+    .map((item) => ({
+      id: item.lecturerId,
+      name: item.lecturerName,
+      email: item.lecturerEmail,
+      role: "lecturer",
+      status: "active",
+      lecturerCode: item.lecturerCode,
+    }));
   const normalizedSearch = participantSearch.trim().toLowerCase();
   const searchResults = normalizedSearch
     ? directory.filter(
@@ -240,6 +257,7 @@ export function NewLecturerEventPage() {
 
   useEffect(() => {
     void availabilityService.list().then(setAvailabilityRows);
+    void roomsService.list().then(setRooms);
   }, []);
 
   const toggleLecturer = (id: string) => {
@@ -312,7 +330,11 @@ export function NewLecturerEventPage() {
             </FormField>
           </div>
           <FormField label="Lokasi atau media" required error={errors.location}>
-            <TextInput value={form.location} onChange={(event) => setForm({ ...form, location: event.target.value })} placeholder="Ruang rapat atau link pertemuan" />
+            <TextInput list="sita-room-options" value={form.location} onChange={(event) => setForm({ ...form, location: event.target.value })} placeholder="Ruang rapat dari master data atau link pertemuan" />
+            <datalist id="sita-room-options">
+              {rooms.map((room) => <option key={room.id} value={room.code}>{room.name}</option>)}
+            </datalist>
+            {rooms.length > 0 && <p className="mt-2 text-xs text-slate-500">{rooms.length} ruangan tersedia dari master data SiTa.</p>}
           </FormField>
 
           <fieldset>

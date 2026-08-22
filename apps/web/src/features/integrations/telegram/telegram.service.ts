@@ -34,7 +34,20 @@ function mockPreview(token: string): TelegramLinkPreview {
   if (!token.startsWith("demo-link-")) {
     return { tokenStatus: "invalid", message: "Tautan tidak valid." };
   }
-  return { tokenStatus: "valid", telegramUsername: "dosen_demo" };
+  if (token.includes("legacy")) {
+    return {
+      tokenStatus: "valid",
+      telegramUsername: "dosen_demo",
+      requiresGoogleVerification: false,
+    };
+  }
+  return {
+    tokenStatus: "valid",
+    telegramUsername: "dosen_demo",
+    linkedLecturerName: "Dosen Demo",
+    linkedLecturerCode: "DMD",
+    requiresGoogleVerification: true,
+  };
 }
 
 export const telegramService = {
@@ -69,6 +82,22 @@ export const telegramService = {
       method: "POST",
       body: JSON.stringify({ token, confirmed: true }),
     });
+  },
+
+  async googleAuthorizationUrl(token: string): Promise<string> {
+    if (isMockApi) {
+      await mockDelay();
+      return "/lecturer/profile?telegram=linked&calendar=connected";
+    }
+    const path = requirePath(
+      telegramLinkPaths.googleAuthorize,
+      "Verifikasi Google untuk Telegram",
+    );
+    const result = await apiRequest<{ authorizationUrl: string }>(path, {
+      method: "POST",
+      body: JSON.stringify({ token }),
+    });
+    return result.authorizationUrl;
   },
 
   async getStatus(): Promise<TelegramAccountStatus> {

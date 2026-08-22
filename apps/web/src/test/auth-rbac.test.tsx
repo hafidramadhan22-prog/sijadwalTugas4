@@ -1,6 +1,6 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { MOCK_SESSION_KEY } from "../features/auth/auth.service";
 import { renderApp } from "./renderApp";
 
@@ -69,6 +69,34 @@ describe("autentikasi demo dan RBAC dua role", () => {
   ] as const)("mengarahkan route availability lama sesuai role %s", async (role, heading) => {
     renderApp("/availability", role);
     expect(await screen.findByRole("heading", { name: heading, level: 1 })).toBeInTheDocument();
+  });
+
+  it("dapat masuk dengan email akun demo yang sudah diprovisikan", async () => {
+    const user = userEvent.setup();
+    renderApp("/login");
+
+    const email = screen.getByLabelText(/Email akun SiTa/i);
+    await user.clear(email);
+    await user.type(email, "dosen02@telkomuniversity.ac.id");
+    await user.click(screen.getByRole("button", { name: /Masuk dengan akun terdaftar/i }));
+
+    expect(await screen.findByRole("heading", { name: /Selamat datang, Dosen 02/i })).toBeInTheDocument();
+  });
+
+  it("membuat challenge OTP ketika login Telegram dimulai", async () => {
+    const user = userEvent.setup();
+    const open = vi.spyOn(window, "open").mockImplementation(() => null);
+    renderApp("/login");
+
+    await user.click(await screen.findByRole("button", { name: /Masuk otomatis melalui Telegram/i }));
+
+    expect(await screen.findByText("123456")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Buka Bot Telegram/i })).toHaveAttribute(
+      "href",
+      expect.stringContaining("start=login_demo"),
+    );
+    expect(open).toHaveBeenCalled();
+    open.mockRestore();
   });
 
   it("menampilkan navigasi sesuai role", async () => {

@@ -4,9 +4,11 @@ import type {
   EventCreateInput,
   EventParticipant,
   ParticipantResponse,
+  Room,
   User,
 } from "../../shared/types/domain";
-import { mockDelay } from "../../shared/api/client";
+import { apiRequest, mockDelay } from "../../shared/api/client";
+import { isMockApi } from "../../shared/config/product";
 import { readStorage, writeStorage } from "../../shared/lib/storage";
 
 export const EVENTS_STORAGE_KEY = "sijadwal.demo-events-v1";
@@ -145,13 +147,25 @@ function newId(prefix: string): string {
   return `${prefix}-${Date.now()}-${Math.random().toString(16).slice(2)}`;
 }
 
+export const roomsService = {
+  async list(): Promise<Room[]> {
+    if (!isMockApi) return apiRequest<Room[]>("/rooms");
+    await mockDelay(30);
+    return ["TULT 0501", "TULT 0502", "TULT 0503", "TULT 0504", "TULT 0505"].map(
+      (code) => ({ id: `room-${code.toLowerCase().replaceAll(" ", "-")}`, code, name: code }),
+    );
+  },
+};
+
 export const eventsService = {
   async listAll(): Promise<AcademicEvent[]> {
+    if (!isMockApi) return apiRequest<AcademicEvent[]>("/meetings");
     await mockDelay();
     return eventStore();
   },
 
   async listForUser(user: User): Promise<AcademicEvent[]> {
+    if (!isMockApi) return apiRequest<AcademicEvent[]>("/meetings");
     await mockDelay();
     return eventStore().filter(
       (event) =>
@@ -161,6 +175,7 @@ export const eventsService = {
   },
 
   async get(id: string): Promise<AcademicEvent> {
+    if (!isMockApi) return apiRequest<AcademicEvent>(`/meetings/${id}`);
     await mockDelay(60);
     const event = eventStore().find((item) => item.id === id);
     if (!event) throw new Error("Event tidak ditemukan.");
@@ -168,6 +183,20 @@ export const eventsService = {
   },
 
   async create(input: EventCreateInput, createdBy: User): Promise<AcademicEvent> {
+    if (!isMockApi) {
+      return apiRequest<AcademicEvent>("/meetings", {
+        method: "POST",
+        body: JSON.stringify({
+          title: input.title,
+          agenda: input.agenda,
+          date: input.date,
+          startTime: input.startTime,
+          endTime: input.endTime,
+          location: input.location,
+          participantEmails: input.participants.map((item) => item.email),
+        }),
+      });
+    }
     await mockDelay(160);
     const now = new Date().toISOString();
     const participants: EventParticipant[] = input.participants.map(
@@ -192,6 +221,12 @@ export const eventsService = {
     participantEmail: string,
     response: Exclude<ParticipantResponse, "pending">,
   ): Promise<AcademicEvent> {
+    if (!isMockApi) {
+      return apiRequest<AcademicEvent>(`/meetings/${eventId}/responses/me`, {
+        method: "POST",
+        body: JSON.stringify({ response }),
+      });
+    }
     await mockDelay(120);
     let updated: AcademicEvent | undefined;
     const events = eventStore().map((event) => {
@@ -219,6 +254,9 @@ export const eventsService = {
     eventId: string,
     participantId: string,
   ): Promise<AcademicEvent> {
+    if (!isMockApi) {
+      throw new Error("Simulasi respons hanya tersedia pada mode demo browser.");
+    }
     const event = await this.get(eventId);
     const participant = event.participants.find((item) => item.id === participantId);
     if (!participant) throw new Error("Peserta tidak ditemukan.");

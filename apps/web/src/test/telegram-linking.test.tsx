@@ -12,19 +12,13 @@ describe("penautan Telegram M1", () => {
     expect(screen.getByText(/minta tautan baru melalui bot/i)).toBeInTheDocument();
   });
 
-  it("mempertahankan return-to selama login lalu meminta konfirmasi identitas", async () => {
+  it("memverifikasi kode dosen melalui Google lalu menyatukan akun", async () => {
     const user = userEvent.setup();
     renderApp("/link/telegram?token=demo-link-valid");
 
-    await user.click(
-      await screen.findByRole("link", { name: /masuk dan lanjutkan/i }),
-    );
-    await user.click(
-      await screen.findByRole("button", { name: /masuk sebagai dosen/i }),
-    );
-    const confirm = await screen.findByRole("button", { name: "Tautkan" });
-    expect(screen.getByText("dosen.demo@telkomuniversity.ac.id")).toBeInTheDocument();
-    await user.click(confirm);
+    expect(await screen.findByText(/Kode dosen DMD/i)).toBeInTheDocument();
+    expect(screen.getByText("Dosen Demo")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /Verifikasi dengan Google/i }));
     expect(
       await screen.findByRole("heading", {
         name: /Berhasil! Akun Telegram Anda kini tertaut/i,
@@ -38,7 +32,7 @@ describe("penautan Telegram M1", () => {
   });
 
   it("tidak menautkan akun Admin sebagai identitas Telegram dosen", async () => {
-    renderApp("/link/telegram?token=demo-link-valid", "admin");
+    renderApp("/link/telegram?token=demo-link-legacy", "admin");
     expect(await screen.findByRole("heading", { name: /Gunakan akun dosen/i })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Tautkan" })).not.toBeInTheDocument();
   });

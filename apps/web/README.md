@@ -7,16 +7,24 @@ Dalam rancangan production, SiTa mempunyai dua wadah yang memakai data serta atu
 - **Website SiTa** untuk pengelolaan lengkap dan monitoring.
 - **Satu bot Telegram SiTa** untuk undangan, respons, pengingat, dan tindakan cepat.
 
-Backend dan database menjadi sumber kebenaran untuk website serta bot. UI Google/Microsoft Calendar yang masih ada pada demo diposisikan sebagai ekstensi opsional setelah alur web dan Telegram stabil.
+Backend dan database menjadi sumber kebenaran untuk website serta bot. Google Calendar dan Microsoft Teams Calendar tersedia sebagai ekstensi opsional melalui OAuth backend.
 
 ## Status implementasi
 
-Versi saat ini adalah **demo frontend M1** dengan dua role:
+Versi saat ini mempunyai **frontend M1 dan backend yang dapat dijalankan** dengan dua role dan 20 data dosen contoh:
 
 - **Dosen:** mengelola availability sendiri, membaca availability dosen lain, membandingkan beberapa dosen, membuat meeting, memilih peserta, dan merespons undangan.
 - **Admin:** memantau meeting, availability, direktori dosen, dan status integrasi sesuai permission.
 
-Data demo disimpan di `localStorage`. Belum ada backend bersama atau pesan Telegram nyata. Status koneksi kalender pada UI tetap berupa simulasi opsional dan diberi label secara jelas.
+Mode mock tetap menyimpan data di `localStorage`. Jika `VITE_USE_MOCK_API=false`, login, direktori, availability, meeting, respons, penautan Telegram, monitoring, Google Calendar, dan Microsoft Teams Calendar memakai FastAPI serta database bersama. Pengiriman Telegram nyata aktif setelah token bot dikonfigurasi. OAuth kalender aktif setelah Client ID, Client Secret, redirect URI, consent, dan Fernet key tersedia.
+
+Website tidak mempunyai chatbot. SiTa hanya menyediakan penautan menuju satu bot Telegram eksternal yang nantinya memakai backend dan data meeting yang sama.
+
+Login dosen tidak bergantung pada SSO kampus. Website membuat challenge dan OTP,
+bot memverifikasi kode dosen serta OTP, kemudian website mendeteksi status
+`verified` dan membuat session otomatis. Penautan pertama pada production tetap
+memerlukan aktivasi Admin atau OTP ke email direktori karena kode dosen bukan
+rahasia. Google/Microsoft OAuth hanya digunakan untuk izin kalender.
 
 ## Dokumentasi arsitektur
 
@@ -31,9 +39,24 @@ Mulai dari [indeks dokumentasi](./docs/README.md), kemudian baca:
 7. [Pemetaan modul dan kepemilikan data](./docs/07-PEMETAAN-MODUL-DAN-DATA.md)
 8. [Arsitektur satu bot Telegram](./docs/08-ARSITEKTUR-BOT-TELEGRAM.md)
 
-## Menjalankan aplikasi
+## Menjalankan aplikasi lengkap
 
-Kebutuhan minimum: Node.js 20 LTS dan npm 10.
+Kebutuhan minimum: Python 3.11, Node.js 20 LTS, dan npm 10. Jalankan API terlebih dahulu:
+
+```powershell
+cd C:\sijadwal
+Copy-Item .env.example .env
+# Isi SITA_TELEGRAM_BOT_TOKEN dan samakan SITA_TELEGRAM_BOT_USERNAME dengan bot pemilik token.
+
+cd C:\sijadwal\apps\api
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+$env:SITA_DATABASE_URL="sqlite:///./sita.db"
+uvicorn app.main:app --reload
+```
+
+Lalu jalankan frontend pada terminal lain:
 
 ```powershell
 cd C:\sijadwal\apps\web
@@ -42,7 +65,19 @@ npm install
 npm run dev
 ```
 
-Buka URL yang ditampilkan Vite, biasanya `http://localhost:5173`. Pilih **Dosen** atau **Admin** pada halaman login demo tanpa password.
+Buka terminal ketiga untuk bot lokal:
+
+```powershell
+cd C:\sijadwal\apps\api
+.\.venv\Scripts\Activate.ps1
+python -u -m app.telegram_polling
+```
+
+Buka URL Vite, biasanya `http://localhost:5173`, lalu tekan **Masuk otomatis
+melalui Telegram**. Masukkan kode dosen dan OTP yang tampil di website pada bot.
+Website melakukan polling status dan mengarahkan pengguna ke dashboard setelah
+session cookie berhasil dibuat. Akses cepat Dosen/Admin tetap tersedia khusus
+mode development.
 
 Jika dependency dan `.env` sudah tersedia:
 
@@ -56,7 +91,7 @@ npm run dev
 1. Masuk sebagai Dosen.
 2. Buka **Availability**.
 3. Gunakan tombol **Pilih tanggal**, lalu atur jam dan durasi slot 30 menit sampai 6 jam.
-4. Pilih nama sendiri untuk mengubah slot atau pilih beberapa dosen pada mode **Gabungan**.
+4. Pilih kode dosen sendiri untuk mengubah slot atau aktifkan chip kode pada mode **Gabungan**. Demo menyediakan 20 dosen agar gradasi heatmap dapat diuji.
 5. Buka **Buat Event**, isi agenda, waktu, lokasi, dan cari peserta berdasarkan nama atau kode dosen maksimal tiga karakter.
 6. Buat meeting dan pantau respons peserta.
 7. Terima atau tolak undangan melalui halaman **Undangan**.
@@ -88,10 +123,10 @@ Batas tiap folder dan aturan dependensinya dijelaskan pada [Struktur Project](./
 
 ```env
 VITE_API_BASE_URL=http://localhost:8000
-VITE_USE_MOCK_API=true
+VITE_USE_MOCK_API=false
 ```
 
-Path auth, Telegram, dan kalender opsional boleh kosong pada mode demo. Jangan menyimpan client secret OAuth, token bot, password database, atau key enkripsi pada environment Vite karena nilainya dapat dibaca dari browser.
+Untuk mode frontend tanpa backend, ubah `VITE_USE_MOCK_API=true`. Jangan menyimpan client secret OAuth, token bot, password database, atau key enkripsi pada environment Vite karena nilainya dapat dibaca dari browser.
 
 ## Pemeriksaan kualitas
 

@@ -19,24 +19,32 @@ Kedua kanal memakai backend dan data yang sama. Bot Telegram bukan aplikasi penj
 6. [Roadmap implementasi](./06-ROADMAP.md)
 7. [Pemetaan modul dan kepemilikan data](./07-PEMETAAN-MODUL-DAN-DATA.md)
 8. [Arsitektur bot Telegram](./08-ARSITEKTUR-BOT-TELEGRAM.md)
+9. [Arsitektur MCP](./09-ARSITEKTUR-MCP.md)
+10. [Integrasi Google Calendar](./10-INTEGRASI-GOOGLE-CALENDAR.md)
+11. [Integrasi Microsoft Teams Calendar](./11-INTEGRASI-MICROSOFT-TEAMS-CALENDAR.md)
+12. [Test sinkronisasi Telegram dan website](./12-TEST-SINKRONISASI-TELEGRAM-WEB.md)
+13. [Skenario E2E dosen dari website ke Telegram](./13-SKENARIO-E2E-DOSEN-WEB-TELEGRAM.md)
 
 ## Keputusan arsitektur utama
 
 - Role aplikasi hanya **Dosen** dan **Admin**.
+- Login dosen tidak bergantung pada SSO kampus: akun diprovisikan Admin, lalu challenge OTP Telegram membuat session website; aktivasi Admin/email tetap diperlukan untuk hardening penautan pertama production.
 - Dosen adalah pengguna utama untuk meeting dan availability.
 - Admin memonitor data dan integrasi; Admin tidak menjawab undangan atau mengubah availability atas nama dosen.
 - Website dan bot Telegram memanggil use case backend yang sama.
+- Website tidak mempunyai chatbot; bot SiTa hanya tersedia melalui Telegram sebagai kanal eksternal.
 - Backend dan database menjadi sumber kebenaran production.
+- Google Sheet read-only menjadi sumber master dosen dan ruangan; importer mempertahankan ID akun agar tautan Telegram/kalender tidak putus.
 - Availability dosen lain ditampilkan sebagai tersedia/tidak tersedia, bukan isi agenda pribadi.
 - Frontend memakai struktur feature-first dan tidak menyimpan secret integrasi.
-- Kalender Google/Microsoft yang tampil pada demo diperlakukan sebagai **ekstensi opsional**. Source M1 masih memiliki coupling pada halaman availability dan coupling ini tercatat sebagai utang teknis yang harus dipisahkan sebelum production.
+- Google Calendar dan Microsoft Teams Calendar adalah ekstensi opsional dengan OAuth backend, free/busy, token terenkripsi, dan sinkronisasi event terkonfirmasi.
 
 ## Cara membaca status implementasi
 
-- **Sudah ada di M1:** UI, route, role guard, data demo meeting, availability, undangan, respons, preview kalender, dan simulasi tautan integrasi.
-- **Target berikutnya:** backend bersama, database, autentikasi production, dan satu bot Telegram nyata.
-- **Opsional setelah alur inti stabil:** sinkronisasi kalender eksternal.
+- **Sudah ada:** UI, route, role guard, mode mock, FastAPI, database, API meeting/availability, sinkronisasi master Google Sheet, challenge OTP Telegram, polling dan session website otomatis, webhook, token actor Hermes, serta server MCP.
+- **Membutuhkan konfigurasi deployment:** token dan username bot yang cocok, secret webhook, HTTPS publik, PostgreSQL, dan hardening autentikasi production.
+- **Membutuhkan kredensial eksternal:** OAuth Google/Microsoft hanya aktif setelah Client ID, Client Secret, redirect URI, consent, dan Fernet key dikonfigurasi.
 
-Dokumen alur membedakan perilaku M1 yang benar-benar berjalan dari rancangan production. Diagram backend, webhook Telegram, outbox, serta kontrak `/meetings` adalah target implementasi dan belum tersedia pada source frontend saat ini.
+Dokumen alur membedakan mode mock, implementasi backend yang sudah berjalan, dan kebutuhan production yang masih memerlukan kredensial/infrastruktur eksternal.
 
-Dokumen ini mengikuti source `apps/web` per 5 Agustus 2026. Perubahan role, alur meeting, aturan availability, atau kontrak Telegram harus memperbarui dokumen terkait dalam perubahan yang sama.
+Dokumen ini mengikuti source `apps/web` dan `apps/api` per 21 Agustus 2026. Perubahan role, alur meeting, aturan availability, Telegram, atau MCP harus memperbarui dokumen terkait dalam perubahan yang sama.

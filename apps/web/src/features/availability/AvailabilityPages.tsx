@@ -1,7 +1,9 @@
-import { CalendarClock, CalendarDays, Eye, Link2 } from "lucide-react";
+import { CalendarClock, CalendarDays, Eye, Link2, Send } from "lucide-react";
 import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import { ErrorState, LoadingSkeleton, Toast } from "../../shared/components/feedback";
 import { Badge, Button, Card, PageHeader } from "../../shared/components/ui";
+import { isMockApi } from "../../shared/config/product";
 import type {
   CalendarConnection,
   CalendarProvider,
@@ -24,12 +26,12 @@ function useAvailabilityData() {
     setLoading(true);
     setError(null);
     try {
-      const [availabilityRows, connections] = await Promise.all([
-        availabilityService.list(),
-        calendarService.list(),
-      ]);
+      const availabilityRows = await availabilityService.list();
       setRows(availabilityRows);
-      setCalendarConnections(connections);
+      void calendarService
+        .list()
+        .then(setCalendarConnections)
+        .catch(() => setCalendarConnections([]));
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Availability belum dapat dimuat.");
     } finally {
@@ -73,11 +75,19 @@ export function LecturerAvailabilityPage() {
   ) => {
     if (lecturerId !== user?.id) return;
     setRows(await availabilityService.toggle(lecturerId, date, startTime, endTime));
-    setNotice("Availability tanggal tersebut tersimpan pada demo browser.");
+    setNotice(
+      isMockApi
+        ? "Availability tanggal tersebut tersimpan pada demo browser."
+        : "Availability berhasil disimpan.",
+    );
   };
 
   const connectCalendar = async (provider: CalendarProvider) => {
     if (!user) return;
+    if (!isMockApi) {
+      await calendarService.connect(user.id, provider);
+      return;
+    }
     const connection = await calendarService.connect(user.id, provider);
     setCalendarConnections((current) => [
       ...current.filter((item) => item.lecturerId !== user.id),
@@ -97,30 +107,31 @@ export function LecturerAvailabilityPage() {
         eyebrow="Availability dosen"
         title="Temukan waktu yang cocok bersama"
         description="Isi waktu luang Anda, lihat dosen lain, dan gunakan heatmap gabungan untuk menemukan slot terbaik."
-        actions={<Badge tone="warning"><CalendarClock size={14} aria-hidden="true" /> Demo frontend</Badge>}
+        actions={<Badge tone={isMockApi ? "warning" : "success"}><CalendarClock size={14} aria-hidden="true" /> {isMockApi ? "Demo frontend" : "Data backend"}</Badge>}
       />
       {notice && <Toast>{notice}</Toast>}
       {!loading && !error && ownAvailability && (
-        <Card className="p-5 sm:p-6">
+        <Card className="mx-auto max-w-[1180px] p-5 sm:p-6">
           <div className="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
             <div className="flex items-start gap-4">
               <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-primary-soft text-primary"><CalendarDays size={21} aria-hidden="true" /></span>
               <div>
                 <div className="flex flex-wrap items-center gap-2">
-                  <h2 className="text-lg font-black text-slate-950">Sumber kalender Anda</h2>
+                  <h2 className="text-lg font-black text-slate-950">Tautkan Telegram dan kalender</h2>
                   <Badge tone={ownCalendar?.status === "connected" ? "success" : "warning"}>
                     <Link2 size={13} aria-hidden="true" />
                     {ownCalendar?.status === "connected"
-                      ? `${ownCalendar.provider === "google" ? "Google" : "Microsoft"} · simulasi`
+                      ? `${ownCalendar.provider === "google" ? "Google" : "Microsoft"} · ${isMockApi ? "simulasi" : "terhubung"}`
                       : "Belum terhubung"}
                   </Badge>
                 </div>
-                <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-600">Pilih sumber kalender untuk mendemokan alur koneksi. Versi frontend ini belum menjalankan OAuth dan belum membaca agenda asli.</p>
+                <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-600">{isMockApi ? "Bot SiTa berjalan di Telegram, bukan sebagai chatbot di website. Kalender tetap ditautkan per akun dosen. Seluruh koneksi pada mode demo masih berupa simulasi frontend." : "Bot SiTa berjalan di Telegram, bukan sebagai chatbot di website. Jadwal sibuk dari kalender terhubung otomatis mengurangi slot availability tanpa menampilkan judul acara."}</p>
               </div>
             </div>
             <div className="flex flex-wrap gap-2">
-              <Button type="button" onClick={() => void connectCalendar("google")}>Simulasikan Google</Button>
-              <Button type="button" variant="secondary" onClick={() => void connectCalendar("microsoft")}>Simulasikan Microsoft</Button>
+              <Link to={isMockApi ? "/link/telegram?token=demo-link-valid" : "/lecturer/profile"}><Button type="button" variant="secondary"><Send size={16} aria-hidden="true" /> Tautkan Telegram</Button></Link>
+              <Button type="button" onClick={() => void connectCalendar("google")}>{isMockApi ? "Simulasikan Google" : "Hubungkan Google"}</Button>
+              <Button type="button" variant="secondary" onClick={() => void connectCalendar("microsoft")}>{isMockApi ? "Simulasikan Microsoft" : "Hubungkan Microsoft Teams"}</Button>
             </div>
           </div>
         </Card>
